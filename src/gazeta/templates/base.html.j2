@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="generator" content="gazeta {{ version }}">
+  <title>{{ page_title }}</title>
+{% if feed_href %}
+  <link rel="alternate" type="application/atom+xml" title="{{ site_title }}" href="{{ feed_href }}">
+{% endif %}
+  <style>
+    :root {
+      --bg: #0a0612; --surface: #1c1825; --border: #2a2633; --text: #ece8ff;
+      --muted: #8e87ad; --link: #00f0ff; --primary: #c084ff; --visited: #8fa8e8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font: 1.05rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    h1 { color: var(--primary); font-size: 1.9rem; line-height: 1.25; margin: 0 0 .35rem; }
+    .intro { color: var(--muted); margin: 0 0 2rem; }
+    a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:visited { color: var(--visited); }
+    ol.picks { list-style: none; margin: 0; padding: 0; counter-reset: pick; }
+    ol.picks > li { counter-increment: pick; position: relative; margin: 0 0 1rem; padding: 1rem 1.25rem;
+                    background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
+    ol.picks > li::before { content: counter(pick, decimal-leading-zero); position: absolute; top: 1.05rem; right: 1.25rem;
+                            color: var(--primary); opacity: .75; font: 600 .8rem/1 ui-monospace, SFMono-Regular, monospace; }
+    .pick-title { font-size: 1.15rem; font-weight: 650; line-height: 1.35; margin: 0 2.5rem .35rem 0; }
+    .meta { color: var(--muted); font-size: .9rem; margin: 0 0 .5rem; }
+    .badge { display: inline-block; margin-left: .45rem; padding: .3rem .55rem; border-radius: 999px; vertical-align: middle;
+             background: var(--primary); color: var(--bg); font: 600 .68rem/1 ui-monospace, SFMono-Regular, monospace;
+             letter-spacing: .08em; text-transform: uppercase; }
+    ul.why { margin: .25rem 0 0; padding-left: 1.1rem; font-size: .92rem; }
+    ul.why li::marker { color: var(--primary); }
+    .empty { color: var(--muted); font-style: italic; }
+    nav.archive { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+    nav.archive h2 { color: var(--muted); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; }
+    nav.archive ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; }
+    footer { margin-top: 2.5rem; color: var(--muted); font-size: .8rem; }
+  </style>
+</head>
+<body>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

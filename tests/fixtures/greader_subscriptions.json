@@ -1,0 +1,28 @@
+{
+  "subscriptions": [
+    {
+      "id": "feed/12",
+      "title": "Simon &amp; Friends",
+      "categories": [
+        {
+          "id": "user/-/label/Dev",
+          "label": "Dev"
+        }
+      ],
+      "url": "https://simonwillison.net/atom/everything/",
+      "htmlUrl": "https://simonwillison.net/",
+      "iconUrl": ""
+    },
+    {
+      "id": "feed/40",
+      "title": "Homelab Notes",
+      "categories": [
+        {
+          "id": "user/-/label/Homelab"
+        }
+      ],
+      "url": "https://homelab.example.org/feed.xml",
+      "htmlUrl": "https://homelab.example.org/"
+    }
+  ]
+}

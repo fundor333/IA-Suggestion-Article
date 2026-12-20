@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Moving to uv",
+    "content": "I replaced pip and virtualenv with uv in every project. I replaced pip and virtualenv with uv in every project. I replaced pip and virtualenv with uv in every project. ",
+    "tags": [
+      "python",
+      "uv"
+    ],
+    "categories": [
+      "dev"
+    ],
+    "date": "13 December 2026",
+    "uri": "https://fundor333.com/post/2026/moving-to-uv/"
+  },
+  {
+    "title": "Weeknote 50",
+    "content": "Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week Links of the week ",
+    "tags": [],
+    "categories": [],
+    "date": "14 December 2026",
+    "uri": "https://fundor333.com/weeknotes/2026/50/"
+  },
+  {
+    "title": "Tiny",
+    "content": "too short",
+    "tags": [],
+    "categories": [],
+    "date": "15 December 2026",
+    "uri": "https://fundor333.com/micro/2026/tiny/"
+  },
+  {
+    "title": "Lucca 2026",
+    "content": "Photos from Lucca Comics and Games, cosplay everywhere and long queues. Photos from Lucca Comics and Games, cosplay everywhere and long queues. ",
+    "tags": null,
+    "categories": [],
+    "date": "2026-11-02",
+    "uri": "/photos/2026/lucca/"
+  },
+  {
+    "title": "About",
+    "content": "About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me About me ",
+    "tags": [],
+    "categories": [],
+    "date": "",
+    "uri": "https://fundor333.com/about/"
+  }
+]

@@ -1,0 +1,24 @@
+# One-shot container: run it from the host scheduler, e.g. in crontab
+#   30 5 * * * cd /opt/gazeta && docker compose run --rm gazeta run
+# Other commands work the same way:
+#   docker compose run --rm gazeta doctor
+#   docker compose run --rm gazeta sync --backfill-days 90
+#   docker compose run --rm gazeta evaluate --tune
+services:
+  gazeta:
+    build: .
+    image: gazeta:latest
+    env_file: .env # GAZETA_FRESHRSS__API_PASSWORD, GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN
+    environment:
+      TZ: Europe/Rome
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+      - gazeta-data:/data
+      # Serve this folder with nginx for the web channel (index.html, feed.xml, archive/).
+      - ./output:/output
+      # kobo-morning-paper's folder: set delivery.kobo.queue_file = "/kobo/queue.txt" in config.toml.
+      - ~/kobo-articles:/kobo
+    command: ["run"]
+
+volumes:
+  gazeta-data:

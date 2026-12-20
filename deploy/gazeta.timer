@@ -1,0 +1,10 @@
+[Unit]
+Description=Run gazeta every morning, before kobo-morning-paper builds the EPUB at 06:00
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+# Run at boot if the machine was off at 05:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

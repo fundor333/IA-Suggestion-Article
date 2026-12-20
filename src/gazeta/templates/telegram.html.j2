@@ -1,0 +1,10 @@
+{% if show_header %}
+<b>📰 {{ t("digest_title", title=site_title, day=format_day(day)) }}</b>
+{{ t("intro", count=count) }}
+{% endif %}
+{% for pick in picks %}
+
+<b>{{ pick.rank }}.</b> <a href="{{ pick.item.url }}">{{ pick.item.title or pick.item.url }}</a>{% if pick.exploration %} 🧭{% endif %}
+
+<i>{{ explain(pick) | join("\n") }}</i>
+{% endfor %}

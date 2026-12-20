@@ -1,0 +1,30 @@
+{
+  "id": "user/-/state/com.google/reading-list",
+  "items": [
+    {
+      "id": "tag:google.com,2005:reader/item/0005f1a2b3c4d5e8",
+      "timestampUsec": "1797768000000000",
+      "published": 1797767100,
+      "title": "Lucca Comics recap",
+      "alternate": [
+        {
+          "href": "https://homelab.example.org/lucca-recap"
+        }
+      ],
+      "categories": [
+        "user/-/state/com.google/reading-list"
+      ],
+      "origin": {
+        "streamId": "feed/40",
+        "title": "Homelab Notes"
+      },
+      "summary": {
+        "content": "Cosplay, manga and too many queues."
+      }
+    },
+    {
+      "title": "Broken item without an id",
+      "published": 1797768000
+    }
+  ]
+}

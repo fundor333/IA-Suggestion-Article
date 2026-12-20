@@ -1,0 +1,16 @@
+# {{ t("digest_title", title=site_title, day=format_day(day)) }}
+
+{% if picks %}
+{{ t("intro", count=picks | length) }}
+
+{% for pick in picks %}
+{{ pick.rank }}. **[{{ (pick.item.title or pick.item.url) | md }}]({{ pick.item.url | md_url }})**{% if pick.exploration %} 🧭{% endif %}
+
+{% for line in explain(pick) %}
+    - {{ line | md }}
+{% endfor %}
+
+{% endfor %}
+{% else %}
+{{ t("empty") }}
+{% endif %}

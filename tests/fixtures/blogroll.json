@@ -1,0 +1,14 @@
+[
+  {
+    "url": "https://www.simonwillison.net/",
+    "name": "Simon Willison",
+    "feed_url": "https://simonwillison.net/atom/everything/",
+    "category": "dev"
+  },
+  {
+    "url": "https://example.org/",
+    "name": "No feed",
+    "feed_url": "",
+    "category": "misc"
+  }
+]

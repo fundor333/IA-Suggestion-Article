@@ -1,0 +1,20 @@
+# systemd user service: copy to ~/.config/systemd/user/ together with gazeta.timer.
+#
+#   uv tool install /path/to/gazeta          # installs ~/.local/bin/gazeta
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now gazeta.timer
+#   loginctl enable-linger "$USER"           # run even when you are not logged in
+#
+# Logs: journalctl --user -u gazeta.service
+[Unit]
+Description=gazeta: pick the day's articles from FreshRSS and deliver them
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Secrets (GAZETA_FRESHRSS__API_PASSWORD, ...) in a file only you can read: chmod 600.
+EnvironmentFile=-%h/.config/gazeta/gazeta.env
+ExecStart=%h/.local/bin/gazeta run
+TimeoutStartSec=45min
+Nice=10

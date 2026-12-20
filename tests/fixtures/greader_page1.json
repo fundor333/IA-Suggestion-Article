@@ -1,0 +1,62 @@
+{
+  "id": "user/-/state/com.google/reading-list",
+  "updated": 1797760800,
+  "items": [
+    {
+      "id": "tag:google.com,2005:reader/item/0005f1a2b3c4d5e6",
+      "crawlTimeMsec": "1797757500000",
+      "timestampUsec": "1797757500000000",
+      "published": 1797757200,
+      "title": "Tips for uv &amp; friends",
+      "author": "Simon",
+      "canonical": [
+        {
+          "href": "https://simonwillison.net/2026/Dec/20/uv-tips/"
+        }
+      ],
+      "alternate": [
+        {
+          "href": "https://simonwillison.net/2026/Dec/20/uv-tips/?utm_source=rss",
+          "type": "text/html"
+        }
+      ],
+      "categories": [
+        "user/-/state/com.google/reading-list",
+        "user/-/state/com.google/starred",
+        "user/-/label/Dev"
+      ],
+      "origin": {
+        "streamId": "feed/12",
+        "htmlUrl": "https://simonwillison.net/",
+        "title": "Simon &amp; Friends"
+      },
+      "summary": {
+        "content": "<p>Some notes about <b>uv</b>, the Python package manager, and its lockfile.</p>"
+      }
+    },
+    {
+      "id": "tag:google.com,2005:reader/item/0005f1a2b3c4d5e7",
+      "crawlTimeMsec": "1797764400000",
+      "published": 1797762600,
+      "title": "Proxmox backups",
+      "alternate": [
+        {
+          "href": "https://homelab.example.org/proxmox-backups",
+          "type": "text/html"
+        }
+      ],
+      "categories": [
+        "user/-/state/com.google/reading-list",
+        "user/-/state/com.google/read"
+      ],
+      "origin": {
+        "streamId": "feed/40",
+        "title": "Homelab Notes"
+      },
+      "content": {
+        "content": "<div>How I back up <i>Proxmox</i> to a ZFS pool every night.</div>"
+      }
+    }
+  ],
+  "continuation": "page-2"
+}

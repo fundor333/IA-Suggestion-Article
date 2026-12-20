@@ -1,0 +1,24 @@
+[
+  {
+    "title": "Why I moved my homelab to Proxmox",
+    "link": "https://blog.example.com/homelab-proxmox/?utm_source=mastodon",
+    "content": "# Why I moved\n\nI run **Proxmox** on a small [NUC](https://example.com/nuc) with ZFS.\n\n- backups\n- containers",
+    "created_at": "2026-11-02T08:15:00.123456+01:00",
+    "updated_at": "2026-11-02T08:15:00.123456+01:00",
+    "elaborate": true
+  },
+  {
+    "title": "Just a moment...",
+    "link": "https://protected.example.org/posts/the-best-fountain-pens/",
+    "content": "",
+    "created_at": "2026-11-10T21:00:00+01:00",
+    "updated_at": "2026-11-10T21:00:00+01:00",
+    "elaborate": false
+  },
+  {
+    "title": "No link at all",
+    "link": "",
+    "content": "x",
+    "created_at": "2026-11-11T10:00:00Z"
+  }
+]

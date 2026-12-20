@@ -1,0 +1,167 @@
+"""Health checks for ``gazeta doctor``: is every source reachable and every channel ready?"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+import httpx
+import numpy as np
+
+from gazeta.config import ConfigurationError
+from gazeta.delivery.base import DeliveryError
+from gazeta.delivery.telegram import TelegramDeliverer
+from gazeta.embeddings import build_embedder
+from gazeta.pipeline import Gazeta
+from gazeta.sources.freshrss import FreshRSSError
+from gazeta.sources.ghost_blog import parse_rss
+
+CHECK_ERRORS = (httpx.HTTPError, FreshRSSError, ConfigurationError, DeliveryError, OSError, ValueError)
+
+
+class Status(StrEnum):
+    """Outcome of a check."""
+
+    OK = "ok"
+    FAIL = "fail"
+    SKIP = "skip"
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    """One line of the doctor report."""
+
+    name: str
+    status: Status
+    detail: str
+
+
+def writable_dir(path: Path) -> str:
+    """Create ``path`` if needed and prove that files can be written in it."""
+    path.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=path, prefix=".gazeta-doctor-")
+    os.close(fd)
+    Path(name).unlink()
+    return str(path)
+
+
+class Doctor:
+    """Run every check against a configured :class:`~gazeta.pipeline.Gazeta`."""
+
+    def __init__(self, app: Gazeta, *, check_model: bool = True) -> None:
+        self.app = app
+        self.settings = app.settings
+        self.check_model = check_model
+
+    def run(self) -> list[CheckResult]:
+        """Run the checks in a fixed order; a failing check never stops the others."""
+        checks: list[tuple[str, Callable[[], str | None]]] = [
+            ("data folder", lambda: writable_dir(self.settings.data_dir)),
+            ("output folder", lambda: writable_dir(self.settings.resolved_output_dir)),
+            ("database", self._database),
+            ("freshrss", self._freshrss),
+            ("appletune", self._appletune),
+            ("fundor333.com", self._hugo_blog),
+            ("ghost blog", self._ghost_blog),
+            ("embedding model", self._model),
+            ("telegram", self._telegram),
+            ("kobo queue", self._kobo),
+            ("web", self._web),
+        ]
+        results: list[CheckResult] = []
+        for name, check in checks:
+            try:
+                detail = check()
+            except CHECK_ERRORS as exc:
+                results.append(CheckResult(name, Status.FAIL, f"{type(exc).__name__}: {exc}"))
+                continue
+            if detail is None:
+                results.append(CheckResult(name, Status.SKIP, "disabled"))
+            else:
+                results.append(CheckResult(name, Status.OK, detail))
+        return results
+
+    def _database(self) -> str:
+        storage = self.app.storage
+        total, _, newest = storage.item_stats()
+        last = newest.isoformat(timespec="minutes") if newest else "never"
+        return f"schema v{storage.schema_version}, {total} items, last item {last}"
+
+    def _freshrss(self) -> str | None:
+        if not self.settings.freshrss.configured:
+            msg = "set freshrss.url, freshrss.username and GAZETA_FRESHRSS__API_PASSWORD"
+            raise ConfigurationError(msg)
+        feeds = self.app.freshrss().subscriptions()
+        return f"logged in, {len(feeds)} subscriptions"
+
+    def _appletune(self) -> str | None:
+        config = self.settings.sources.appletune
+        if not config.enabled:
+            return None
+        response = self.app.http.get(f"{config.base_url.rstrip('/')}/api/blogrollrow/", params={"format": "json"})
+        response.raise_for_status()
+        data = response.json()
+        rows = data.get("results", data) if isinstance(data, dict) else data
+        return f"reachable, {len(rows)} blogroll entries"
+
+    def _hugo_blog(self) -> str | None:
+        config = self.settings.sources.hugo_blog
+        if not config.enabled:
+            return None
+        response = self.app.http.get(config.search_json_url)
+        response.raise_for_status()
+        return f"{len(response.json())} pages in search.json"
+
+    def _ghost_blog(self) -> str | None:
+        config = self.settings.sources.ghost_blog
+        if not config.enabled:
+            return None
+        response = self.app.http.get(f"{config.base_url.rstrip('/')}/rss/")
+        response.raise_for_status()
+        return f"{len(parse_rss(response.content))} posts in the RSS feed"
+
+    def _model(self) -> str | None:
+        if not self.check_model:
+            return None
+        config = self.settings.embedding
+        embedder = build_embedder(
+            config.model, cache_dir=self.settings.models_dir, batch_size=config.batch_size, threads=config.threads
+        )
+        vector = embedder.embed(["gazeta health check"])
+        if vector.shape[0] != 1 or not np.isfinite(vector).all():
+            msg = "the model returned an invalid vector"
+            raise ValueError(msg)
+        return f"{embedder.model_name} ({vector.shape[1]} dimensions)"
+
+    def _telegram(self) -> str | None:
+        config = self.settings.delivery.telegram
+        if not config.enabled:
+            return None
+        if not config.chat_id:
+            msg = "delivery.telegram.chat_id is empty"
+            raise ConfigurationError(msg)
+        return TelegramDeliverer(self.app.http, config).check()
+
+    def _kobo(self) -> str | None:
+        config = self.settings.delivery.kobo
+        if not config.enabled:
+            return None
+        folder = config.queue_file.parent
+        if not folder.is_dir():
+            msg = f"{folder} does not exist: is kobo-morning-paper installed on this host?"
+            raise ConfigurationError(msg)
+        writable_dir(folder)
+        state = "exists" if config.queue_file.exists() else "will be created"
+        return f"{config.queue_file} ({state})"
+
+    def _web(self) -> str | None:
+        config = self.settings.delivery.web
+        if not config.enabled:
+            return None
+        if not config.base_url:
+            return f"files in {self.settings.resolved_output_dir}; set delivery.web.base_url for absolute feed links"
+        return f"{config.base_url} -> {self.settings.resolved_output_dir}"

@@ -1,0 +1,15 @@
+# gazeta with cron (crontab -e). It replaces the curate.sh line of kobo-morning-paper:
+# gazeta appends the day's picks to ~/kobo-articles/queue.txt at 05:30, the EPUB is built at 06:00.
+#
+# Secrets go in ~/.config/gazeta/gazeta.env (chmod 600), loaded by `set -a; . file; set +a`.
+#
+# m  h  dom mon dow  command
+
+# Installed with `uv tool install /path/to/gazeta`:
+30 5 * * *  set -a; . "$HOME/.config/gazeta/gazeta.env"; set +a; "$HOME/.local/bin/gazeta" -q run >> "$HOME/.local/state/gazeta.log" 2>&1
+
+# Or from a checkout of the repository:
+# 30 5 * * *  cd "$HOME/gazeta" && /usr/local/bin/uv run --frozen --no-dev --env-file=.env gazeta -q run >> "$HOME/.local/state/gazeta.log" 2>&1
+
+# Or with Docker Compose:
+# 30 5 * * *  cd /opt/gazeta && docker compose run --rm gazeta -q run >> /var/log/gazeta.log 2>&1

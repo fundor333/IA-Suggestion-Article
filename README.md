@@ -1,0 +1,208 @@
+# Gazeta
+
+Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/) and picks, every morning, the
+handful of articles you are most likely to want to read. It learns what you like from what you already did:
+the links you saved for your weeknotes, the posts you wrote, the items you starred. Then it delivers the
+selection where you read: a FreshRSS label, a static web page with an Atom feed, Telegram, or the queue of
+[kobo-morning-paper](https://github.com/jstriblet/kobo-morning-paper).
+
+Everything runs locally: the ranking uses a small multilingual embedding model on the CPU and classic machine
+learning. No LLM API, no cloud service, and nothing about your reading leaves your network.
+
+The name comes from the *gazeta*, the Venetian coin that bought the first news sheets, hence "gazzetta".
+
+## How it works
+
+```
+05:30  gazeta run
+  1. sync      FreshRSS (new items, subscriptions, stars, dislike label), appletune (saved links, blogroll),
+               your blogs (weekly)
+  2. embed     title + beginning of the text → multilingual embedding (fastembed/ONNX), cached in SQLite
+  3. model     positives (saved, starred, liked, your posts) vs. random unsaved items → logistic regression,
+               nearest saved articles, how often you save from each feed
+  4. score     unread items of the last 36 hours, each signal turned into a percentile and weighted
+  5. enrich    the best candidates with only an excerpt get their full page (trafilatura) and are scored again
+  6. select    duplicates removed → MMR for variety → at most 2 per feed → 1 "exploration" slot
+  7. explain   "similar to <the article you saved>" · "you already saved 7 articles from this source"
+  8. deliver   markdown · web (HTML + Atom) · FreshRSS label · Telegram · Kobo queue (once per day and channel)
+06:00  kobo-morning-paper builds the EPUB from the queue
+```
+
+**What counts as interest.**
+
+| Signal | Source | Weight |
+|---|---|---|
+| Links you saved (the "Suggested Reading" of your weeknotes) | appletune `/api/linksaved/` | 1.0 |
+| Items you starred | FreshRSS | 0.8 |
+| `gazeta feedback like URL` | command line | 1.0 |
+| Your own posts | fundor333.com `search.json`, digitaltearoom.com RSS | 0.5 |
+| Items tagged with the dislike label, `gazeta feedback dislike URL` | FreshRSS, command line | negative |
+
+Every signal fades with age: with the default half-life of one year, a link saved twelve months ago counts half.
+
+**The score.** Each candidate gets:
+- `clf`, the probability from the classifier;
+- `knn`, its similarity to the closest things you saved;
+- `src`, the smoothed save rate of its feed, plus a bonus for blogroll feeds;
+- `fresh`, how recent it is.
+
+Each of these becomes a percentile within the day's pool, then they are summed with weights. Explicit dislikes
+subtract, and optional keywords add or subtract. `gazeta evaluate --tune` finds the weights that work best on
+your own history.
+
+## Requirements
+
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- FreshRSS with API access enabled: *Settings → Authentication → Allow API access*, then set an *API password*
+  in *Profile*
+- About 0.5 GB of disk for the model and the database; no GPU
+
+## Install
+
+```sh
+git clone <this repository> gazeta && cd gazeta
+uv tool install .   # puts the `gazeta` command in ~/.local/bin
+gazeta init         # writes ~/.config/gazeta/config.toml and creates the data folders
+```
+
+To work on the code instead, use `make install`, then `uv run gazeta ...`.
+
+## Configure
+
+`gazeta init` writes a commented config file. Set at least `freshrss.url` and `freshrss.username`, then
+enable the channels you want under `[delivery.*]`.
+
+Secrets live only in the environment, never in the file:
+
+| Variable | What |
+|---|---|
+| `GAZETA_FRESHRSS__API_PASSWORD` | the FreshRSS API password |
+| `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram bot token, if you use Telegram |
+
+Any setting can be overridden the same way: `GAZETA_` plus the path in upper case with `__` between levels,
+e.g. `GAZETA_RANKING__DAILY_COUNT=12`. The config file is looked up in this order:
+1. `--config`;
+2. `$GAZETA_CONFIG`;
+3. `~/.config/gazeta/config.toml`.
+
+See [`.env.example`](.env.example).
+
+## First run
+
+```sh
+gazeta doctor                     # FreshRSS login, appletune, blogs, model download, channels
+gazeta sync --backfill-days 90    # history: needed to learn and to evaluate
+gazeta evaluate --tune            # how good is the ranking on your past weeks?
+gazeta recommend --dry-run        # today's picks with their reasons, nothing saved
+gazeta profile                    # favourite feeds, interest clusters, real precision
+```
+
+`gazeta evaluate` replays the last eight weeks without peeking into the future:
+- the model for each week is trained only on what you had saved before that week starts;
+- every day, the items that arrived that day are ranked;
+- the right answers are the articles you saved in the following 14 days.
+
+It reports recall, precision and nDCG at 10 for gazeta and for simple baselines (random, newest first, feed
+only, similarity only, classifier only), plus how many of your saved links were in FreshRSS at all, which is
+the ceiling of what any ranking can find. `--tune` searches the weights on the first two thirds of the window
+and checks them on the last third. It prints a `[ranking.weights]` block to paste into the config.
+`--model <name>` compares embedding models: see the `[embedding]` section of the config.
+
+## Daily run
+
+`gazeta run` syncs, recommends and delivers. It can run any number of times a day: the picks are chosen
+once, and each channel receives them once. `--force` picks and delivers again.
+
+- **systemd (user timer)**: [`deploy/gazeta.service`](deploy/gazeta.service) and
+  [`deploy/gazeta.timer`](deploy/gazeta.timer); instructions inside.
+- **cron**: [`deploy/crontab.example`](deploy/crontab.example). It replaces the `curate.sh` line of
+  kobo-morning-paper.
+- **Docker**: `docker compose run --rm gazeta run`, see [`compose.yaml`](compose.yaml).
+
+Exit codes: `0` everything went fine, `1` something partially failed (a source, a channel, no picks), `2`
+configuration error.
+
+## Delivery channels
+
+| Channel | Setting | What you get |
+|---|---|---|
+| Markdown | `delivery.markdown` (on) | `output_dir/archive/YYYY-MM-DD.md` |
+| Web | `delivery.web` | `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` (Atom, last 7 days) in `output_dir` |
+| FreshRSS label | `delivery.freshrss_label` | the picks tagged "Gazeta" in FreshRSS; the tag goes away after 7 days |
+| Telegram | `delivery.telegram` | one message with titles, links and reasons |
+| Kobo | `delivery.kobo` | the URLs appended to kobo-morning-paper's `queue.txt` |
+
+**Web.** The files are static. Serve `output_dir` with nginx and set `delivery.web.base_url` to its public
+URL:
+
+```nginx
+location /gazeta/ {
+    alias /home/you/.local/share/gazeta/output/;
+}
+```
+
+You can subscribe to `feed.xml` from FreshRSS itself: gazeta recognises its own feed and never ranks it.
+
+**Telegram.**
+1. Create a bot with [@BotFather](https://t.me/BotFather) and put the token in `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`.
+2. Send the bot a message.
+3. Read your chat id from `https://api.telegram.org/bot<token>/getUpdates` and set it as `delivery.telegram.chat_id`.
+
+**Kobo.** Set `delivery.kobo.queue_file` to kobo-morning-paper's `queue.txt` (default `~/kobo-articles/queue.txt`).
+Only articles whose page could be extracted are queued, under a `# gazeta YYYY-MM-DD` line. Remove the
+`curate.sh` line from kobo-morning-paper's crontab: gazeta takes its place at 05:30.
+
+## Feedback
+
+You don't need a new habit:
+- save the articles you like to appletune, as you do for the weeknotes;
+- star them in FreshRSS;
+- tag the ones that are not for you with the `Non fa per me` label (`feedback.dislike_label`).
+
+`gazeta sync` picks all of this up. From the terminal, `gazeta feedback like URL` and `gazeta feedback dislike URL`
+do the same. With `feedback.implicit_negatives = true`, picks you neither saved nor starred within a week become
+weak negative examples.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `gazeta init` | write the config file and create the folders |
+| `gazeta doctor [--skip-model]` | check configuration, sources, model and channels |
+| `gazeta sync [--backfill-days N] [--refresh-blogs]` | fetch new items and refresh every source |
+| `gazeta recommend [--date D] [--count N] [--dry-run] [--scores]` | choose (and store) the day's picks |
+| `gazeta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
+| `gazeta run [--skip-sync] [--force] [--count N]` | the daily job |
+| `gazeta feedback like/dislike URL` | explicit feedback |
+| `gazeta evaluate [--days N] [--until D] [--model M] [--tune]` | leak-free backtest on your history |
+| `gazeta profile` | what gazeta learned about you |
+
+## Privacy
+
+All data stays in one SQLite file: by default `~/.local/share/gazeta/gazeta.sqlite3`. Gazeta only talks to:
+- your FreshRSS and appletune;
+- your two blogs;
+- the pages of the articles it reads;
+- Hugging Face, once, to download the embedding model;
+- Telegram, if you enable it.
+
+The Telegram token is never written to logs.
+
+## Development
+
+```sh
+make install     # dependencies and git hooks
+make check       # ruff, ty and the tests (no network, no model download)
+make help        # every target
+```
+
+The code lives in `src/gazeta`:
+
+| Module | What it does |
+|---|---|
+| `sources/` | FreshRSS client, appletune, blogs, page extraction |
+| `profile.py` | the interest model |
+| `ranking/` | scoring, selection, explanations |
+| `delivery/` | the channels and their templates |
+| `pipeline.py` | the use cases that the CLI calls |
+| `evaluation.py` | the backtest |

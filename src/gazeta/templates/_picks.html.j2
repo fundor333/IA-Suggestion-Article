@@ -1,0 +1,18 @@
+{% if picks %}
+<p class="intro">{{ t("intro", count=picks | length) }}</p>
+<ol class="picks">
+{% for pick in picks %}
+  <li>
+    <p class="pick-title"><a href="{{ pick.item.url }}">{{ pick.item.title or pick.item.url }}</a>{% if pick.exploration %}<span class="badge">{{ t("exploration_badge") }}</span>{% endif %}</p>
+    <p class="meta">{{ pick.item.feed_title }}{% if pick.item.author %} · {{ pick.item.author }}{% endif %} · {{ format_day(local_day(pick.item.published_at)) }}</p>
+    <ul class="why">
+{% for line in explain(pick) %}
+      <li>{{ line }}</li>
+{% endfor %}
+    </ul>
+  </li>
+{% endfor %}
+</ol>
+{% else %}
+<p class="empty">{{ t("empty") }}</p>
+{% endif %}
