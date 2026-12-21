@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- Use an existing setup-uv tag in the docs workflow
+
 ### 📝 Docs
 
 - Add the user and developer documentation
