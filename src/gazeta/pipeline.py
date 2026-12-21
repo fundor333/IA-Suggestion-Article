@@ -146,7 +146,8 @@ class Gazeta:
             config = self.settings.freshrss
             if not config.configured:
                 msg = (
-                    "FreshRSS is not configured: set freshrss.url, freshrss.username and GAZETA_FRESHRSS__API_PASSWORD"
+                    "FreshRSS is not configured: set freshrss.url and freshrss.username, "
+                    "and freshrss.api_password in secrets.toml"
                 )
                 raise ConfigurationError(msg)
             http = make_http_client(

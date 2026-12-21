@@ -57,11 +57,11 @@ Install the command and write the config file:
 ```sh
 git clone https://github.com/fundor333/IA-Suggestion-Article.git gazeta && cd gazeta
 uv tool install .   # puts the `gazeta` command in ~/.local/bin
-gazeta init         # writes ~/.config/gazeta/config.toml
+gazeta init         # writes config.toml and secrets.toml in ~/.config/gazeta/
 ```
 
-Set at least `freshrss.url` and `freshrss.username` in the config, and put the API password in the environment as
-`GAZETA_FRESHRSS__API_PASSWORD`. Then:
+Set at least `freshrss.url` and `freshrss.username` in `config.toml`, and the API password in `secrets.toml`, which
+only you can read. Then:
 
 ```sh
 gazeta doctor                    # check login, sources, model and channels

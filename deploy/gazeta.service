@@ -13,7 +13,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-# Secrets (GAZETA_FRESHRSS__API_PASSWORD, ...) in a file only you can read: chmod 600.
+# Secrets: gazeta reads ~/.config/gazeta/secrets.toml (chmod 600) by itself. Variables in this
+# optional file (GAZETA_FRESHRSS__API_PASSWORD, ...) win over it; keep it chmod 600 too.
 EnvironmentFile=-%h/.config/gazeta/gazeta.env
 ExecStart=%h/.local/bin/gazeta run
 TimeoutStartSec=45min

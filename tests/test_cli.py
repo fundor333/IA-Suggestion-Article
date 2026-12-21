@@ -82,13 +82,29 @@ def test_init_writes_the_example_config(tmp_path: Path) -> None:
     assert "already exists" in again.output
 
 
+def test_init_writes_a_private_secrets_file(tmp_path: Path) -> None:
+    target = tmp_path / "conf" / "config.toml"
+    secrets = target.with_name("secrets.toml")
+    assert invoke("--config", str(target), "init").exit_code == 0
+    assert secrets.stat().st_mode & 0o777 == 0o600
+    assert "api_password" in secrets.read_text(encoding="utf-8")
+    assert not load_settings(target).freshrss.api_password.get_secret_value()  # the template is valid and empty
+    secrets.write_text('[freshrss]\napi_password = "s3cret"\n', encoding="utf-8")
+    again = invoke("--config", str(target), "init", "--force")
+    assert again.exit_code == 0, again.output
+    assert "Secrets file already exists" in again.output
+    assert "s3cret" in secrets.read_text(encoding="utf-8")  # --force never overwrites the secrets
+
+
 def test_invalid_config_exits_with_2(tmp_path: Path) -> None:
     bad = tmp_path / "bad.toml"
     bad.write_text("[ranking]\ndaily_count = 'many'\n", encoding="utf-8")
     assert invoke("--config", str(bad), "recommend").exit_code == EXIT_CONFIG
     broken = tmp_path / "broken.toml"
     broken.write_text("this is = = not toml", encoding="utf-8")
-    assert invoke("--config", str(broken), "recommend").exit_code == EXIT_CONFIG
+    result = invoke("--config", str(broken), "recommend")
+    assert result.exit_code == EXIT_CONFIG
+    assert "broken.toml" in result.output  # the message names the file
     assert invoke("--config", str(tmp_path / "missing.toml"), "recommend").exit_code == EXIT_CONFIG
 
 
@@ -156,3 +172,4 @@ def test_doctor_reports_failures(config: Path) -> None:
     assert result.exit_code == EXIT_PARTIAL  # FreshRSS is not configured
     assert "freshrss" in result.output
     assert "data folder" in result.output
+    assert "secrets file" in result.output

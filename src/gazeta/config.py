@@ -1,11 +1,12 @@
 """Configuration.
 
-Options live in a TOML file (see ``data/config.example.toml``). Environment variables
-override it and are the only place for secrets: they use the ``GAZETA_`` prefix and
-``__`` between nested keys, e.g. ``GAZETA_FRESHRSS__API_PASSWORD``.
+Options live in a TOML file (see ``data/config.example.toml``). Secrets live in
+``secrets.toml``, next to it (see ``data/secrets.example.toml``), or in the environment.
+Environment variables override both files: they use the ``GAZETA_`` prefix and ``__``
+between nested keys, e.g. ``GAZETA_FRESHRSS__API_PASSWORD``.
 
-The file is looked up in this order: the ``--config`` option, the ``GAZETA_CONFIG``
-variable, then ``~/.config/gazeta/config.toml``. A missing file is fine: defaults and
+The config file is looked up in this order: the ``--config`` option, the ``GAZETA_CONFIG``
+variable, then ``~/.config/gazeta/config.toml``. Missing files are fine: defaults and
 environment variables are enough to run.
 """
 
@@ -21,10 +22,15 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 
 DEFAULT_CONFIG_PATH = Path("~/.config/gazeta/config.toml")
 CONFIG_ENV_VAR = "GAZETA_CONFIG"
+SECRETS_FILE_NAME = "secrets.toml"
 
 
 class ConfigurationError(RuntimeError):
     """A feature was used without the settings it needs."""
+
+
+class ConfigFileError(ValueError):
+    """A config or secrets file is not valid TOML; the message names the file."""
 
 
 class _Section(BaseModel):
@@ -289,27 +295,58 @@ def resolve_config_path(explicit: Path | None = None) -> Path:
     return DEFAULT_CONFIG_PATH.expanduser()
 
 
+def secrets_path(config_path: Path) -> Path:
+    """Return the secrets file that goes with ``config_path``: ``secrets.toml`` in the same folder."""
+    return config_path.with_name(SECRETS_FILE_NAME)
+
+
+def _read_toml(path: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        msg = f"{path}: {exc}"
+        raise ConfigFileError(msg) from exc
+
+
+def _merge(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
+    """Merge ``extra`` into ``base`` table by table: its values win, the other keys of each table stay."""
+    merged = dict(base)
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
 def load_settings(config_path: Path | None = None, **overrides: Any) -> Settings:
-    """Load settings from the TOML file (if any), the environment and explicit overrides.
+    """Load settings from the config file, the secrets file, the environment and explicit overrides.
+
+    Each source wins over the previous one: defaults, the config file, ``secrets.toml`` next to
+    it, explicit overrides, then environment variables. Either file may be missing.
 
     Args:
         config_path: Explicit config file; when ``None`` the lookup order applies.
-        **overrides: Top-level values that replace the ones read from the file (used by tests).
-            Environment variables still take precedence over both.
+        **overrides: Top-level values that replace the ones read from the files (used by tests).
+            Environment variables still take precedence over them.
 
     Returns:
         The validated settings.
 
     Raises:
         FileNotFoundError: If ``config_path`` was given explicitly and does not exist.
-        pydantic.ValidationError: If the file or the environment contain invalid values.
+        ConfigFileError: If the config or the secrets file is not valid TOML.
+        pydantic.ValidationError: If the files or the environment contain invalid values.
     """
     path = resolve_config_path(config_path)
     data: dict[str, Any] = {}
     if path.is_file():
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = _read_toml(path)
     elif config_path is not None:
         msg = f"Config file not found: {path}"
         raise FileNotFoundError(msg)
+    secrets = secrets_path(path)
+    if secrets.is_file():
+        data = _merge(data, _read_toml(secrets))
     data.update(overrides)
     return Settings(**data)

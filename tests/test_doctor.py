@@ -54,8 +54,11 @@ def services():
 
 def test_everything_healthy(tmp_path: Path, services: respx.MockRouter) -> None:
     (tmp_path / "kobo-articles").mkdir()
+    secrets = tmp_path / "secrets.toml"
+    secrets.write_text("", encoding="utf-8")
+    secrets.chmod(0o600)
     with Gazeta(doctor_settings(tmp_path)) as gazeta:
-        results = {r.name: r for r in Doctor(gazeta).run()}
+        results = {r.name: r for r in Doctor(gazeta, secrets_file=secrets).run()}
     assert {name: r.status for name, r in results.items()} == dict.fromkeys(results, Status.OK)
     assert results["freshrss"].detail == "logged in, 2 subscriptions"
     assert results["appletune"].detail == "reachable, 2 blogroll entries"
@@ -89,6 +92,20 @@ def test_disabled_checks_are_skipped(tmp_path: Path) -> None:
     for name in ("appletune", "fundor333.com", "ghost blog", "telegram", "kobo queue", "web"):
         assert results[name] is Status.SKIP, name
     assert results["database"] is Status.OK
+    assert results["secrets file"] is Status.SKIP  # no file given
+
+
+def test_secrets_file_permissions(tmp_path: Path) -> None:
+    secrets = tmp_path / "secrets.toml"
+    with Gazeta(build_settings(tmp_path)) as gazeta:
+        missing = {r.name: r for r in Doctor(gazeta, check_model=False, secrets_file=secrets).run()}
+        secrets.write_text("", encoding="utf-8")
+        secrets.chmod(0o644)
+        readable = {r.name: r for r in Doctor(gazeta, check_model=False, secrets_file=secrets).run()}
+    assert missing["secrets file"].status is Status.OK
+    assert "environment" in missing["secrets file"].detail
+    assert readable["secrets file"].status is Status.FAIL
+    assert "chmod 600" in readable["secrets file"].detail
 
 
 def test_writable_dir(tmp_path: Path) -> None:

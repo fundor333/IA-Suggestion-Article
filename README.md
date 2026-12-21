@@ -78,31 +78,35 @@ The documentation is published at **<https://fundor333.com/IA-Suggestion-Article
 ```sh
 git clone <this repository> gazeta && cd gazeta
 uv tool install .   # puts the `gazeta` command in ~/.local/bin
-gazeta init         # writes ~/.config/gazeta/config.toml and creates the data folders
+gazeta init         # writes config.toml and secrets.toml in ~/.config/gazeta/, creates the data folders
 ```
 
 To work on the code instead, use `make install`, then `uv run gazeta ...`.
 
 ## Configure
 
-`gazeta init` writes a commented config file. Set at least `freshrss.url` and `freshrss.username`, then
-enable the channels you want under `[delivery.*]`. Every setting is described in
-[docs/configuration.md](docs/configuration.md).
+`gazeta init` writes a commented config file and, next to it, a `secrets.toml` that only you can read. Set at
+least `freshrss.url` and `freshrss.username` in the config, then enable the channels you want under
+`[delivery.*]`. Every setting is described in [docs/configuration.md](docs/configuration.md).
 
-Secrets live only in the environment, never in the file:
+Secrets never go in the config file. Put them in `secrets.toml`, which has the same layout:
 
-| Variable | What |
-|---|---|
-| `GAZETA_FRESHRSS__API_PASSWORD` | the FreshRSS API password |
-| `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram bot token, if you use Telegram |
+```toml
+[freshrss]
+api_password = "..."   # the FreshRSS API password
 
-Any setting can be overridden the same way: `GAZETA_` plus the path in upper case with `__` between levels,
-e.g. `GAZETA_RANKING__DAILY_COUNT=12`. The config file is looked up in this order:
+[delivery.telegram]
+bot_token = "..."      # only if you use Telegram
+```
+
+Environment variables win over both files: `GAZETA_` plus the path in upper case with `__` between levels, e.g.
+`GAZETA_FRESHRSS__API_PASSWORD` or `GAZETA_RANKING__DAILY_COUNT=12` (see [`.env.example`](.env.example)). The
+config file is looked up in this order:
 1. `--config`;
 2. `$GAZETA_CONFIG`;
 3. `~/.config/gazeta/config.toml`.
 
-See [`.env.example`](.env.example).
+`secrets.toml` is read from the same folder.
 
 ## First run
 
@@ -171,7 +175,7 @@ weak negative examples.
 
 | Command | What it does |
 |---|---|
-| `gazeta init` | write the config file and create the folders |
+| `gazeta init` | write the config and secrets files and create the folders |
 | `gazeta doctor [--skip-model]` | check configuration, sources, model and channels |
 | `gazeta sync [--backfill-days N] [--refresh-blogs]` | fetch new items and refresh every source |
 | `gazeta recommend [--date D] [--count N] [--dry-run] [--scores]` | choose (and store) the day's picks |

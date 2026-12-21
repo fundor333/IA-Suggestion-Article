@@ -9,5 +9,6 @@
 data
 output
 config.toml
+secrets.toml
 dist
 tests

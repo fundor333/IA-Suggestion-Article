@@ -29,9 +29,11 @@ Results go to standard output, logs and errors to standard error. Every command 
 gazeta init [--force]
 ```
 
-It does three things:
+It does four things:
 
 - writes the commented config template to the config path, unless a file is already there (`--force` overwrites it);
+- writes the secrets template to `secrets.toml` in the same folder, readable only by you (permissions 600), unless a
+  file is already there. `--force` never overwrites it;
 - creates `data_dir` and `output_dir`;
 - prints the next steps.
 
@@ -48,6 +50,7 @@ fails.
 |---|---|
 | data folder, output folder | creates them if needed and writes a test file |
 | database | opens it, applying migrations; shows the schema version, the number of items and the newest one |
+| secrets file | `secrets.toml` next to the config: fails when other users can read it, and is fine when it is missing |
 | freshrss | logs in and counts the subscriptions |
 | appletune | reads the blogroll |
 | fundor333.com | reads `search.json` |

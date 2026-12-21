@@ -8,11 +8,16 @@ services:
   gazeta:
     build: .
     image: gazeta:latest
-    env_file: .env # GAZETA_FRESHRSS__API_PASSWORD, GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN
+    # GAZETA_FRESHRSS__API_PASSWORD, GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN. To keep them in secrets.toml
+    # instead, mount it below (create it first: Docker would make a folder) and leave them out of .env.
+    env_file:
+      - path: .env
+        required: false
     environment:
       TZ: Europe/Rome
     volumes:
       - ./config.toml:/config/config.toml:ro
+      # - ./secrets.toml:/config/secrets.toml:ro
       - gazeta-data:/data
       # Serve this folder with nginx for the web channel (index.html, feed.xml, archive/).
       - ./output:/output

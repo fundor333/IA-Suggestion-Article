@@ -52,10 +52,11 @@ def writable_dir(path: Path) -> str:
 class Doctor:
     """Run every check against a configured :class:`~gazeta.pipeline.Gazeta`."""
 
-    def __init__(self, app: Gazeta, *, check_model: bool = True) -> None:
+    def __init__(self, app: Gazeta, *, check_model: bool = True, secrets_file: Path | None = None) -> None:
         self.app = app
         self.settings = app.settings
         self.check_model = check_model
+        self.secrets_file = secrets_file
 
     def run(self) -> list[CheckResult]:
         """Run the checks in a fixed order; a failing check never stops the others."""
@@ -63,6 +64,7 @@ class Doctor:
             ("data folder", lambda: writable_dir(self.settings.data_dir)),
             ("output folder", lambda: writable_dir(self.settings.resolved_output_dir)),
             ("database", self._database),
+            ("secrets file", self._secrets),
             ("freshrss", self._freshrss),
             ("appletune", self._appletune),
             ("fundor333.com", self._hugo_blog),
@@ -91,9 +93,20 @@ class Doctor:
         last = newest.isoformat(timespec="minutes") if newest else "never"
         return f"schema v{storage.schema_version}, {total} items, last item {last}"
 
+    def _secrets(self) -> str | None:
+        path = self.secrets_file
+        if path is None:
+            return None
+        if not path.is_file():
+            return f"{path} not found: secrets come from the environment only"
+        if path.stat().st_mode & 0o077:
+            msg = f"other users can read {path}: run chmod 600 on it"
+            raise PermissionError(msg)
+        return f"{path}, readable only by you"
+
     def _freshrss(self) -> str | None:
         if not self.settings.freshrss.configured:
-            msg = "set freshrss.url, freshrss.username and GAZETA_FRESHRSS__API_PASSWORD"
+            msg = "set freshrss.url and freshrss.username, and freshrss.api_password in secrets.toml"
             raise ConfigurationError(msg)
         feeds = self.app.freshrss().subscriptions()
         return f"logged in, {len(feeds)} subscriptions"

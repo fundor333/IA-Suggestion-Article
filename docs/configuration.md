@@ -1,8 +1,9 @@
 # Configuration
 
-Gazeta reads one TOML file and the environment. `gazeta init` writes a commented copy of
-[`config.example.toml`][src/gazeta/data/config.example.toml] for you to edit. Every key is optional and has a
-default, so the file only needs what you change.
+Gazeta reads two TOML files, `config.toml` for the settings and `secrets.toml` for the passwords, and the
+environment. `gazeta init` writes a commented copy of [`config.example.toml`][src/gazeta/data/config.example.toml]
+for you to edit, and a private `secrets.toml` next to it. Every key is optional and has a default, so the files
+only need what you change.
 
 ## Where settings come from
 
@@ -14,8 +15,13 @@ default, so the file only needs what you change.
 
 Without `--config`, a missing file is not an error: the defaults and the environment are used.
 
-**The environment** wins over the file. The variable name is `GAZETA_` followed by the path of the key in upper case,
-with `__` between levels. Lists and tables are written as JSON:
+**The secrets file** is `secrets.toml` in the same folder as the config file, wherever that is:
+`~/.config/gazeta/secrets.toml` by default. It has the same layout as the config file, and its values win over it
+table by table: `[freshrss]` can have `url` in one file and `api_password` in the other. It is optional as well. See
+[Secrets](#secrets).
+
+**The environment** wins over both files. The variable name is `GAZETA_` followed by the path of the key in upper
+case, with `__` between levels. Lists and tables are written as JSON:
 
 ```sh
 GAZETA_RANKING__DAILY_COUNT=12
@@ -24,23 +30,44 @@ GAZETA_RANKING__WEIGHTS__SRC=0.75
 GAZETA_RANKING__EXCLUDE_FEEDS='["feed/42", "Hacker News"]'
 ```
 
-An unknown key in the file or an invalid value stops every command with exit code 2 and a message that names the
-key, so typos do not go unnoticed.
+So, from the lowest priority to the highest: the defaults, `config.toml`, `secrets.toml`, the environment.
+
+An unknown key in either file, a file that is not valid TOML or an invalid value stops every command with exit code 2
+and a message that names the key or the file, so typos do not go unnoticed.
 
 ## Secrets
 
-Secrets belong in the environment, never in the file. Three tools can load them from a file:
+Secrets never go in `config.toml`. Put them in `secrets.toml`, next to it:
+
+```toml
+[freshrss]
+api_password = "..."
+
+[delivery.telegram]
+bot_token = "..."
+```
+
+| Key | Environment variable | Needed for |
+|---|---|---|
+| `freshrss.api_password` | `GAZETA_FRESHRSS__API_PASSWORD` | everything that talks to FreshRSS. It is the API password from *Profile → API management*, not your login password |
+| `delivery.telegram.bot_token` | `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram channel |
+
+The file is protected in three ways:
+
+- `gazeta init` writes it from [`secrets.example.toml`][src/gazeta/data/secrets.example.toml] with permissions 600,
+  so only you can read it, and never overwrites it, not even with `--force`;
+- `gazeta doctor` fails when other users can read it;
+- git and Docker ignore every file named `secrets.toml`, so one next to a config kept in the repository is neither
+  committed nor copied into the image.
+
+The environment variables of the table still work, and they win over the file. Three tools can load them from a
+file:
 
 - `uv run --env-file=.env`;
 - Docker Compose's `env_file`;
 - the systemd unit's `EnvironmentFile`.
 
-| Variable | Needed for |
-|---|---|
-| `GAZETA_FRESHRSS__API_PASSWORD` | everything that talks to FreshRSS. It is the API password from *Profile → API management*, not your login password |
-| `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram channel |
-
-Gazeta keeps them as secret values and never writes them to the logs.
+Gazeta keeps secrets as secret values and never writes them to the logs.
 
 ## Files and folders
 
@@ -72,7 +99,7 @@ Gazeta keeps them as secret values and never writes them to the logs.
 |---|---|---|
 | `url` | `""` | Base URL of FreshRSS, e.g. `https://rss.example.lan`. Gazeta calls `<url>/api/greader.php`. |
 | `username` | `""` | Your FreshRSS user. |
-| `api_password` | `""` | Set it with `GAZETA_FRESHRSS__API_PASSWORD`. |
+| `api_password` | `""` | Set it in `secrets.toml`, or with `GAZETA_FRESHRSS__API_PASSWORD`. |
 | `verify_tls` | `true` | `false` accepts a self-signed certificate. |
 | `timeout` | `30.0` | Seconds per request. |
 | `page_size` | `1000` | Items per API page, from 1 to 10000. |
@@ -216,7 +243,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Send the digest to a Telegram chat. |
-| `bot_token` | `""` | Set it with `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
+| `bot_token` | `""` | Set it in `secrets.toml`, or with `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
 | `chat_id` | `""` | Your chat with the bot: see [Telegram](deployment.md#telegram). |
 | `api_url` | `"https://api.telegram.org"` | Change it only for a self-hosted Bot API server. |
 
@@ -252,3 +279,4 @@ similarity, feed affinity and freshness. `gazeta evaluate` needs appletune, beca
 links you saved there.
 
 [src/gazeta/data/config.example.toml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/src/gazeta/data/config.example.toml
+[src/gazeta/data/secrets.example.toml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/src/gazeta/data/secrets.example.toml

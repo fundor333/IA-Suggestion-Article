@@ -27,7 +27,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 
 | Module | Responsibility |
 |---|---|
-| `config.py` | Settings (pydantic-settings): TOML file, environment, validation. |
+| `config.py` | Settings (pydantic-settings): config file, secrets file, environment, validation. |
 | `models.py` | `Feed`, `Item`, `Example`, `Pick`, `Explanation`. |
 | `storage.py` | SQLite repository and schema migrations. |
 | `embeddings.py` | The `Embedder` protocol, the fastembed and hashing backends, and the vector cache. |
@@ -118,8 +118,9 @@ the results.
   reproducible.
 - **Failures stay local.** A failing source or channel is reported, the others still run, and exit code 1 tells the
   scheduler.
-- **Secrets.** They come only from the environment and are kept as `SecretStr`. The HTTP libraries' loggers stay at
-  WARNING because the Telegram token is part of the request URL.
+- **Secrets.** They come from `secrets.toml`, kept apart from the config so that the config can be shared or
+  versioned, or from the environment. They are kept as `SecretStr`. The HTTP libraries' loggers stay at WARNING
+  because the Telegram token is part of the request URL.
 
 ## Extending
 

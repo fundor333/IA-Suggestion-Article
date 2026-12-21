@@ -16,7 +16,7 @@ host's `~/kobo-articles`: they share `queue.txt`.
 ```sh
 git clone <repository> ~/src/gazeta
 uv tool install ~/src/gazeta    # puts the gazeta command in ~/.local/bin
-gazeta init                     # writes ~/.config/gazeta/config.toml
+gazeta init                     # writes config.toml and secrets.toml in ~/.config/gazeta/
 ```
 
 To update: `git -C ~/src/gazeta pull && uv tool install --reinstall ~/src/gazeta`.
@@ -26,13 +26,14 @@ To update: `git -C ~/src/gazeta pull && uv tool install --reinstall ~/src/gazeta
 | Path in the container | Content |
 |---|---|
 | `/config/config.toml` | your config, read-only (`GAZETA_CONFIG` points to it) |
+| `/config/secrets.toml` | optional: your secrets, read-only, if you uncomment its line |
 | `/data` | database and models, in the `gazeta-data` volume (`GAZETA_DATA_DIR`) |
 | `/output` | Markdown and web files, from `./output` (`GAZETA_OUTPUT_DIR`) |
 | `/kobo` | kobo-morning-paper's `~/kobo-articles` |
 
 ```sh
 cp src/gazeta/data/config.example.toml config.toml    # then edit it
-cp .env.example .env                                  # then fill in the secrets
+cp .env.example .env                                  # then fill in the secrets (or use secrets.toml)
 docker compose build
 docker compose run --rm gazeta doctor
 ```
@@ -45,11 +46,24 @@ Three things to know with Docker:
 
 ## Secrets
 
-For systemd and cron, keep the secrets in a file that only you can read:
+`gazeta init` creates `~/.config/gazeta/secrets.toml`, readable only by you. Write the FreshRSS API password in it
+and, if you use Telegram, the bot token:
 
-```sh
-touch ~/.config/gazeta/gazeta.env && chmod 600 ~/.config/gazeta/gazeta.env
+```toml
+# ~/.config/gazeta/secrets.toml
+[freshrss]
+api_password = "..."
+
+[delivery.telegram]
+bot_token = "..."
 ```
+
+Gazeta reads it by itself, so systemd, cron and a manual run need nothing else. If you write the file by hand, run
+`chmod 600 ~/.config/gazeta/secrets.toml`: `gazeta doctor` fails when other users can read it.
+
+**Environment variables** work as well, and win over the file. The systemd unit loads them from
+`~/.config/gazeta/gazeta.env` when that file exists, and [`deploy/crontab.example`][deploy/crontab.example] shows how
+to load it from cron. Keep it `chmod 600` too:
 
 ```sh
 # ~/.config/gazeta/gazeta.env
@@ -57,7 +71,12 @@ GAZETA_FRESHRSS__API_PASSWORD=...
 GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN=...
 ```
 
-With Docker Compose, the same lines go in `.env`, next to `compose.yaml`.
+**With Docker Compose**, put the same lines in `.env`, next to `compose.yaml`. To use a secrets file instead:
+
+1. create `secrets.toml` next to `config.toml`, before starting the container: when the source of a mount is
+   missing, Docker creates a folder in its place;
+2. make it readable by the container's user, uid 1000. With `chmod 600`, the file must belong to uid 1000;
+3. uncomment its line in `compose.yaml`. The container reads `/config/secrets.toml`, next to `GAZETA_CONFIG`.
 
 ## Schedule the daily run
 
@@ -159,7 +178,7 @@ Start with `gazeta doctor`, then rerun the failing command with `-v` for debug l
 
 | Symptom | What to check |
 |---|---|
-| `FreshRSS refused the login` | API access is enabled in FreshRSS. `GAZETA_FRESHRSS__API_PASSWORD` is the API password, not the login one. `freshrss.username` is right. |
+| `FreshRSS refused the login` | API access is enabled in FreshRSS. `freshrss.api_password` in `secrets.toml` (or `GAZETA_FRESHRSS__API_PASSWORD`) is the API password, not the login one. `freshrss.username` is right. |
 | `FreshRSS is not configured` (exit 2) | `freshrss.url`, `freshrss.username` and the password variable are all set where gazeta runs. Cron and systemd do not read your shell profile. |
 | TLS errors with a self-signed certificate | Set `freshrss.verify_tls = false`. |
 | `No candidate items … run gazeta sync first?` | The sync ran and fetched items. Check `window_hours` and `timezone`. |

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from gazeta.config import load_settings, resolve_config_path
+from gazeta.config import ConfigFileError, load_settings, resolve_config_path, secrets_path
 
 
 def write(path: Path, content: str) -> Path:
@@ -81,3 +81,46 @@ def test_config_lookup_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 def test_kobo_queue_path_is_expanded(tmp_path: Path) -> None:
     config = write(tmp_path / "config.toml", '[delivery.kobo]\nqueue_file = "~/kobo/queue.txt"\n')
     assert load_settings(config).delivery.kobo.queue_file == Path("~/kobo/queue.txt").expanduser()
+
+
+def test_secrets_file_next_to_the_config(tmp_path: Path) -> None:
+    config = write(tmp_path / "config.toml", '[freshrss]\nurl = "https://rss.example.lan"\nusername = "me"\n')
+    write(
+        tmp_path / "secrets.toml",
+        '[freshrss]\napi_password = "s3cret"\n[delivery.telegram]\nbot_token = "42:token"\n',
+    )
+    settings = load_settings(config)
+    assert settings.freshrss.configured
+    assert settings.freshrss.url == "https://rss.example.lan"  # the two files are merged table by table
+    assert settings.freshrss.api_password.get_secret_value() == "s3cret"
+    assert settings.delivery.telegram.bot_token.get_secret_value() == "42:token"
+    assert not settings.delivery.telegram.enabled
+    assert "s3cret" not in repr(settings)
+
+
+def test_environment_wins_over_the_secrets_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = write(tmp_path / "config.toml", '[freshrss]\napi_password = "from-config"\n')
+    write(tmp_path / "secrets.toml", '[freshrss]\napi_password = "from-secrets"\n')
+    assert load_settings(config).freshrss.api_password.get_secret_value() == "from-secrets"
+    monkeypatch.setenv("GAZETA_FRESHRSS__API_PASSWORD", "from-env")
+    assert load_settings(config).freshrss.api_password.get_secret_value() == "from-env"
+
+
+def test_secrets_file_without_a_config_file(tmp_path: Path) -> None:
+    # conftest points GAZETA_CONFIG to a missing file in tmp_path: secrets.toml is still read.
+    write(tmp_path / "secrets.toml", '[freshrss]\napi_password = "s3cret"\n')
+    assert load_settings().freshrss.api_password.get_secret_value() == "s3cret"
+
+
+def test_secrets_file_is_validated(tmp_path: Path) -> None:
+    config = write(tmp_path / "config.toml", "")
+    write(tmp_path / "secrets.toml", '[freshrss]\napi_pasword = "typo"\n')
+    with pytest.raises(ValidationError, match="api_pasword"):
+        load_settings(config)
+    write(tmp_path / "secrets.toml", "api_password = = 'broken'\n")
+    with pytest.raises(ConfigFileError, match=r"secrets\.toml"):
+        load_settings(config)
+
+
+def test_secrets_path_follows_the_config(tmp_path: Path) -> None:
+    assert secrets_path(tmp_path / "conf" / "gazeta.toml") == tmp_path / "conf" / "secrets.toml"

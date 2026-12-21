@@ -5,8 +5,8 @@ no picks), 2 configuration problem.
 """
 
 import logging
+import os
 import shutil
-import tomllib
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -25,7 +25,14 @@ from rich.table import Table
 from rich.text import Text
 
 from gazeta import __version__
-from gazeta.config import ConfigurationError, Settings, load_settings, resolve_config_path
+from gazeta.config import (
+    ConfigFileError,
+    ConfigurationError,
+    Settings,
+    load_settings,
+    resolve_config_path,
+    secrets_path,
+)
 from gazeta.delivery.base import DeliveryReport
 from gazeta.doctor import Doctor, Status
 from gazeta.evaluation import EvaluationReport, Metrics, evaluate
@@ -99,7 +106,7 @@ def _settings(ctx: typer.Context) -> Settings:
     if state.settings is None:
         try:
             state.settings = load_settings(state.config_path)
-        except (FileNotFoundError, tomllib.TOMLDecodeError, ValidationError) as exc:
+        except (FileNotFoundError, ConfigFileError, ValidationError) as exc:
             err_console.print(f"[bold red]Configuration error:[/] {exc}", highlight=False)
             raise typer.Exit(EXIT_CONFIG) from None
         level = {-1: "WARNING", 0: state.settings.log_level, 1: "DEBUG"}[state.verbosity]
@@ -123,7 +130,7 @@ def _require_freshrss(settings: Settings) -> None:
     if not settings.freshrss.configured:
         err_console.print(
             "[bold red]FreshRSS is not configured:[/] set freshrss.url and freshrss.username in the config "
-            "file and GAZETA_FRESHRSS__API_PASSWORD in the environment.",
+            "file, and freshrss.api_password in secrets.toml next to it (or GAZETA_FRESHRSS__API_PASSWORD).",
             highlight=False,
         )
         raise typer.Exit(EXIT_CONFIG)
@@ -166,21 +173,37 @@ def main(
 
 
 # ---------------------------------------------------------------------------------- init / doctor
+def _write_private(path: Path, content: str) -> None:
+    """Create ``path`` readable and writable by its owner only; fail if it already exists."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        file.write(content)
+
+
 @app.command()
 def init(
     ctx: typer.Context,
-    force: Annotated[bool, typer.Option("--force", help="Overwrite an existing config file.")] = False,
+    force: Annotated[
+        bool, typer.Option("--force", help="Overwrite an existing config file (never the secrets file).")
+    ] = False,
 ) -> None:
-    """Write a commented config file and create the data folders."""
+    """Write a commented config file and a private secrets file, and create the data folders."""
     target = resolve_config_path(_state(ctx).config_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists() and not force:
         console.print(f"Config file already exists: {target} (use --force to overwrite)", highlight=False)
     else:
-        target.parent.mkdir(parents=True, exist_ok=True)
         example = resources.files("gazeta").joinpath("data/config.example.toml")
         with resources.as_file(example) as source:
             shutil.copyfile(source, target)
         console.print(f"Wrote {target}", highlight=False)
+    secrets = secrets_path(target)
+    if secrets.exists():
+        console.print(f"Secrets file already exists: {secrets}", highlight=False)
+    else:
+        template = resources.files("gazeta").joinpath("data/secrets.example.toml").read_text(encoding="utf-8")
+        _write_private(secrets, template)
+        console.print(f"Wrote {secrets} (readable only by you)", highlight=False)
     _state(ctx).config_path = target
     settings = _settings(ctx)
     for folder in (settings.data_dir, settings.resolved_output_dir):
@@ -188,7 +211,7 @@ def init(
     console.print(
         "\nNext steps:\n"
         f"  1. edit {target} (FreshRSS URL and user, channels to enable)\n"
-        "  2. export GAZETA_FRESHRSS__API_PASSWORD=... (and GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN for Telegram)\n"
+        f"  2. put the FreshRSS API password (and the Telegram bot token) in {secrets}\n"
         "  3. gazeta doctor\n"
         "  4. gazeta sync --backfill-days 90\n"
         "  5. gazeta evaluate --tune, then gazeta recommend --dry-run",
@@ -202,8 +225,9 @@ def doctor(
     skip_model: Annotated[bool, typer.Option("--skip-model", help="Do not load the embedding model.")] = False,
 ) -> None:
     """Check configuration, sources, model and delivery channels."""
+    secrets = secrets_path(resolve_config_path(_state(ctx).config_path))
     with _gazeta(ctx) as gazeta:
-        results = Doctor(gazeta, check_model=not skip_model).run()
+        results = Doctor(gazeta, check_model=not skip_model, secrets_file=secrets).run()
     table = Table(title="gazeta doctor", show_lines=False)
     table.add_column("Check")
     table.add_column("Status")

@@ -4,8 +4,9 @@
 # Every key can be overridden by an environment variable: GAZETA_ + the path in upper
 # case with "__" between levels, e.g. GAZETA_RANKING__DAILY_COUNT=12.
 #
-# Secrets never go in this file. Set them in the environment (or in a .env file used
-# with `uv run --env-file=.env`):
+# Secrets never go in this file. Put them in secrets.toml, in the same folder: it has the
+# same layout, `gazeta init` writes it readable only by you, and its values win over these.
+# Or set them in the environment, which wins over both files:
 #   GAZETA_FRESHRSS__API_PASSWORD           FreshRSS API password (Profile → API management)
 #   GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN    Telegram bot token from @BotFather
 

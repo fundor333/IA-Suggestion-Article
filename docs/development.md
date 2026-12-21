@@ -13,10 +13,11 @@ make check      # lint, type-check, tests
 On an Apple Silicon Mac, use an arm64 Python. fastembed needs onnxruntime, which has no wheel for x86_64 macOS, so
 installing with a Python that runs under Rosetta fails.
 
-To run gazeta from the checkout, keep two local files, both ignored by git:
+To run gazeta from the checkout, keep three local files, all ignored by git:
 
 - `config.toml`;
-- `.env`, with the secrets and `GAZETA_CONFIG=config.toml`.
+- `secrets.toml`, next to it, with the secrets;
+- `.env`, with `GAZETA_CONFIG=config.toml`.
 
 `make run`, `make dry-run`, `make doctor`, `make evaluate` and `make profile` pass `.env` to uv when it exists. Any
 other command works the same way: `uv run --env-file=.env gazeta sync`.
@@ -125,4 +126,5 @@ a change made on `develop` goes online when it reaches `main`. Pages is set to d
   `docs/` with their full GitHub URL on `main`, because the site only contains `docs/`.
 
 `--strict` does not check links yet: after moving a heading, search for its anchor in `docs/`. When you change a
-setting, update both `data/config.example.toml` and [configuration](configuration.md).
+setting, update both `data/config.example.toml` and [configuration](configuration.md); for a new secret,
+`data/secrets.example.toml` too.

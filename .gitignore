@@ -23,6 +23,7 @@ htmlcov/
 # Secrets and local data (never commit them)
 .env
 /config.toml
+secrets.toml
 *.sqlite3
 *.sqlite3-*
 /data/
