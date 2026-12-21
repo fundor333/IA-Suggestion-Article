@@ -1,0 +1,249 @@
+# Configuration
+
+Gazeta reads one TOML file and the environment. `gazeta init` writes a commented copy of
+[`config.example.toml`](../src/gazeta/data/config.example.toml) for you to edit. Every key is optional and has a
+default, so the file only needs what you change.
+
+## Where settings come from
+
+**The file.** Gazeta reads the first of:
+1. the `--config`/`-c` option (the file must exist);
+2. the `GAZETA_CONFIG` environment variable;
+3. `~/.config/gazeta/config.toml`.
+
+Without `--config`, a missing file is not an error: the defaults and the environment are used.
+
+**The environment** wins over the file. The variable name is `GAZETA_` followed by the path of the key in upper case,
+with `__` between levels. Lists and tables are written as JSON:
+
+```sh
+GAZETA_RANKING__DAILY_COUNT=12
+GAZETA_DELIVERY__WEB__ENABLED=true
+GAZETA_RANKING__WEIGHTS__SRC=0.75
+GAZETA_RANKING__EXCLUDE_FEEDS='["feed/42", "Hacker News"]'
+```
+
+An unknown key in the file or an invalid value stops every command with exit code 2 and a message that names the
+key, so typos do not go unnoticed.
+
+## Secrets
+
+Secrets belong in the environment, never in the file. Three tools can load them from a file:
+- `uv run --env-file=.env`;
+- Docker Compose's `env_file`;
+- the systemd unit's `EnvironmentFile`.
+
+| Variable | Needed for |
+|---|---|
+| `GAZETA_FRESHRSS__API_PASSWORD` | everything that talks to FreshRSS. It is the API password from *Profile → API management*, not your login password |
+| `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram channel |
+
+Gazeta keeps them as secret values and never writes them to the logs.
+
+## Files and folders
+
+| Setting | Default | Holds |
+|---|---|---|
+| `data_dir` | `~/.local/share/gazeta` | `gazeta.sqlite3`, everything gazeta knows (see [storage](architecture.md#storage)) |
+| `embedding.cache_dir` | `<data_dir>/models` | the downloaded embedding models |
+| `output_dir` | `<data_dir>/output` | `archive/YYYY-MM-DD.md` from the Markdown channel; `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` from the web channel |
+
+`~` is expanded in every path.
+
+## Reference
+
+### Top level
+
+| Key | Default | Meaning |
+|---|---|---|
+| `data_dir` | `"~/.local/share/gazeta"` | Database and model cache. |
+| `output_dir` | `<data_dir>/output` | Markdown archive and web files. |
+| `locale` | `"it"` | Language of the digests and of the reasons given for each pick: `"it"` or `"en"`. |
+| `timezone` | `"Europe/Rome"` | IANA name. Decides when a day starts and ends. |
+| `log_level` | `"INFO"` | `--verbose` and `--quiet` override it. |
+| `user_agent` | `"gazeta (personal feed recommender)"` | Sent with every HTTP request. |
+| `http_timeout` | `20.0` | Seconds per request, except requests to FreshRSS. |
+
+### `[freshrss]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | `""` | Base URL of FreshRSS, e.g. `https://rss.example.lan`. Gazeta calls `<url>/api/greader.php`. |
+| `username` | `""` | Your FreshRSS user. |
+| `api_password` | `""` | Set it with `GAZETA_FRESHRSS__API_PASSWORD`. |
+| `verify_tls` | `true` | `false` accepts a self-signed certificate. |
+| `timeout` | `30.0` | Seconds per request. |
+| `page_size` | `1000` | Items per API page, from 1 to 10000. |
+
+FreshRSS only answers once the API is on: tick *Allow API access* in *Settings → Authentication*, then set an API
+password in *Profile → API management*.
+
+### `[sources]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `starred_weight` | `0.8` | Weight of a FreshRSS star as a positive example. |
+| `like_weight` | `1.0` | Weight of `gazeta feedback like`. |
+| `refresh_blogs_days` | `7` | How often the blogs are read again. `gazeta sync --refresh-blogs` forces it. |
+| `fetch_missing_text` | `true` | Download the page of saved links that have no text. Each URL is tried once, and failures are remembered. |
+
+#### `[sources.appletune]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Read the saved links and the blogroll. |
+| `base_url` | `"https://appletune.fundor333.com"` | Server with `/api/linksaved/` and `/api/blogrollrow/`. |
+| `weight` | `1.0` | Weight of a saved link. |
+
+#### `[sources.hugo_blog]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Read your Hugo posts. |
+| `search_json_url` | `"https://fundor333.com/search.json"` | Hugo search index: one entry per page with `title`, `content`, `date` and `uri`. |
+| `include_sections` | `["post", "micro", "now", "photos", "talk"]` | Sections to keep, by the first segment of the page path. Weeknotes are left out because they are lists of links. |
+| `min_chars` | `80` | Pages with less text are ignored. |
+| `weight` | `0.5` | Weight of a post. |
+
+#### `[sources.ghost_blog]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Read your Ghost posts. |
+| `base_url` | `"https://digitaltearoom.com"` | Ghost site. Gazeta reads `/rss/` and `/sitemap-posts.xml`, and downloads older posts the feed does not carry. |
+| `weight` | `0.5` | Weight of a post. |
+
+### `[embedding]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `model` | `"sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"` | Embedding model run by fastembed (see below). |
+| `cache_dir` | `<data_dir>/models` | Where models are downloaded. |
+| `batch_size` | `64` | Texts embedded per batch. |
+| `max_chars` | `1500` | Characters of title and text embedded per article, at least 100. |
+| `threads` | ONNX Runtime's choice | CPU threads for the model. |
+
+| Model | Size | Notes |
+|---|---|---|
+| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 dimensions, 0.22 GB | default |
+| `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 dimensions, 1 GB | |
+| `intfloat/multilingual-e5-large` | 1024 dimensions, 2.2 GB | gazeta adds the `passage: ` prefix the model expects |
+| `hashing` | no download | Lexical fallback, much less accurate. `hashing-256` sets the dimension. |
+
+Vectors are cached in the database per model and text, so a new model embeds everything once. Compare models with
+`gazeta evaluate --model NAME` before switching (see [evaluation](evaluation.md#choosing-the-embedding-model)).
+
+### `[ranking]`
+
+What each knob does is explained in [how it works](how-it-works.md).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `daily_count` | `10` | Picks per day, from 1 to 100. |
+| `window_hours` | `36` | Candidates are the items that reached FreshRSS in the last N hours. The overlap with the previous day keeps a late or skipped run from losing items. Items already picked are never proposed again. |
+| `include_read` | `false` | Also propose items you already read in FreshRSS. |
+| `max_per_feed` | `2` | At most N picks from the same feed. |
+| `mmr_lambda` | `0.7` | Relevance against variety: `1.0` is pure relevance, `0.0` pure variety. |
+| `exploration_slots` | `1` | Picks kept for exploration. `0` turns exploration off. |
+| `exploration_ranks` | `[10, 30]` | Zero-based `[start, end)` slice of the ranking that exploration picks come from: positions 11 to 30. |
+| `knn_k` | `5` | How many of the closest positive examples the similarity signal averages. |
+| `half_life_days` | `365` | A signal counts half after this many days, a quarter after twice as many. |
+| `negative_ratio` | `10` | Random unsaved FreshRSS items used as negative examples, per positive example. |
+| `min_text_chars` | `200` | Items with less text, even after fetching the page, are not proposed. |
+| `enrich_top_k` | `50` | Fetch the full page of the best N candidates that only have an excerpt. `0` turns it off. |
+| `dedup_threshold` | `0.93` | Cosine similarity at which two items count as the same story. |
+| `freshness_tau_hours` | `24` | Freshness is `exp(-age / tau)`: 1 at publication, 0.37 after 24 hours. |
+| `dislike_threshold` | `0.6` | Below this similarity to a dislike, there is no penalty. |
+| `affinity_prior_strength` | `20` | How many items a feed needs before its own save rate outweighs your average one. |
+| `blogroll_bonus` | `0.05` | Added to the save rate of the feeds in your blogroll. |
+| `exclude_feeds` | `[]` | Feed ids (`feed/42`), feed URLs or exact feed titles never to propose. |
+| `exclude_categories` | `[]` | FreshRSS categories never to propose (case-insensitive). |
+| `mute_keywords` | `[]` | Items that mention any of these words or phrases are never proposed (whole words, case-insensitive). |
+
+#### `[ranking.weights]`
+
+| Key | Default | Weight of |
+|---|---|---|
+| `clf` | `1.0` | the classifier |
+| `knn` | `1.0` | the similarity to the articles you saved |
+| `src` | `0.5` | the feed affinity |
+| `fresh` | `0.2` | freshness |
+| `neg` | `1.0` | the penalty for resembling a dislike |
+| `boost` | `1.0` | the keyword boosts |
+
+See [the score](how-it-works.md#the-score). `gazeta evaluate --tune` suggests `clf`, `knn`, `src` and `fresh` from
+your own history.
+
+#### `[ranking.boost_keywords]`
+
+Words or phrases (whole words, case-insensitive) and the score they add. Negative values demote. With the default
+weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides:
+
+```toml
+[ranking.boost_keywords]
+"python" = 0.2
+"home assistant" = 0.3
+"crypto" = -0.3
+```
+
+### `[delivery.markdown]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Write `<output_dir>/archive/YYYY-MM-DD.md`. |
+
+### `[delivery.web]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Write `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` in `output_dir`. |
+| `base_url` | `""` | Public URL where `output_dir` is served. It gives the feed absolute links, and lets gazeta recognise its own feed if you subscribe to it. |
+| `feed_days` | `7` | Days of picks in `feed.xml`. |
+| `title` | `"Gazeta"` | Title of the digest, in every channel. |
+
+### `[delivery.freshrss_label]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Tag the picks in FreshRSS. |
+| `label` | `"Gazeta"` | The label. |
+| `retention_days` | `7` | At each delivery, the label is removed from picks older than this. |
+
+### `[delivery.telegram]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Send the digest to a Telegram chat. |
+| `bot_token` | `""` | Set it with `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
+| `chat_id` | `""` | Your chat with the bot: see [Telegram](deployment.md#telegram). |
+| `api_url` | `"https://api.telegram.org"` | Change it only for a self-hosted Bot API server. |
+
+### `[delivery.kobo]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Append the picks to kobo-morning-paper's queue. |
+| `queue_file` | `"~/kobo-articles/queue.txt"` | The queue file. |
+| `max_items` | `10` | At most N URLs a day. |
+| `require_extractable` | `true` | Queue only the articles whose page could be turned into clean text: the EPUB builder needs it. |
+
+### `[feedback]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `dislike_label` | `"Non fa per me"` | FreshRSS label that marks an item as not for you. `""` turns it off. |
+| `dislike_weight` | `2.0` | Weight of a dislike, from the label or from `gazeta feedback dislike`. |
+| `implicit_negatives` | `false` | Treat picks you neither saved, starred nor liked as weak negative examples. |
+| `implicit_negative_after_days` | `7` | Days to wait before a pick counts as ignored. |
+| `implicit_negative_weight` | `0.3` | Weight of an ignored pick. |
+
+## Without appletune or these blogs
+
+The defaults point at the author's own sites. To use gazeta for yourself:
+- set `sources.appletune.enabled`, `sources.hugo_blog.enabled` and `sources.ghost_blog.enabled` to `false`, or point
+  the blog sources at your own Hugo `search.json` or Ghost site;
+- star the articles you like in FreshRSS, or use `gazeta feedback like URL`. Both are positive examples.
+
+The classifier starts once there are at least five positive and five negative examples. Until then gazeta ranks by
+similarity, feed affinity and freshness. `gazeta evaluate` needs appletune, because it checks the ranking against the
+links you saved there.

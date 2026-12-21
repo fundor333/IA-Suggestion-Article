@@ -1,0 +1,194 @@
+# Commands
+
+```
+gazeta [--config PATH] [--verbose | --quiet] COMMAND [OPTIONS]
+```
+
+| Global option | Meaning |
+|---|---|
+| `-c`, `--config PATH` | Config file. Default: `$GAZETA_CONFIG`, then `~/.config/gazeta/config.toml`. |
+| `-v`, `--verbose` | Debug logging. |
+| `-q`, `--quiet` | Only warnings and errors. |
+| `--version` | Print the version and exit. |
+
+Results go to standard output, logs and errors to standard error. Every command has `--help`. Dates are written
+`YYYY-MM-DD`, and "today" is the date in the configured `timezone`. From a checkout, use `uv run gazeta …` or the
+`make` targets.
+
+**Exit codes**, for schedulers and monitoring:
+
+| Code | Meaning |
+|---|---|
+| `0` | Everything went fine. |
+| `1` | Something partially failed: a source or a channel, nothing to pick or to deliver, a failed `doctor` check. |
+| `2` | Configuration error: an invalid config file or value, or FreshRSS not configured. |
+
+## `gazeta init`
+
+```
+gazeta init [--force]
+```
+
+It does three things:
+- writes the commented config template to the config path, unless a file is already there (`--force` overwrites it);
+- creates `data_dir` and `output_dir`;
+- prints the next steps.
+
+## `gazeta doctor`
+
+```
+gazeta doctor [--skip-model]
+```
+
+Checks everything and prints `ok`, `fail` or `skip` (feature disabled) for each check. It exits with 1 when a check
+fails.
+
+| Check | What it does |
+|---|---|
+| data folder, output folder | creates them if needed and writes a test file |
+| database | opens it, applying migrations; shows the schema version, the number of items and the newest one |
+| freshrss | logs in and counts the subscriptions |
+| appletune | reads the blogroll |
+| fundor333.com | reads `search.json` |
+| ghost blog | reads the RSS feed |
+| embedding model | loads the model, downloading it the first time, and embeds a sentence. `--skip-model` skips this. |
+| telegram | calls `getMe` with the token; fails when `chat_id` is empty |
+| kobo queue | the folder of `queue.txt` exists and is writable |
+| web | shows where the files go and the public URL |
+
+## `gazeta sync`
+
+```
+gazeta sync [--backfill-days N] [--refresh-blogs]
+```
+
+Copies new data into the local database in four independent steps. A step that fails is reported and the others
+still run.
+
+1. **FreshRSS**: subscriptions, items, stars and the dislike label.
+   - The first sync fetches the last `window_hours`.
+   - Later syncs fetch everything since the previous one (with an hour of margin), and the whole `window_hours` again
+     so that read and star states stay current.
+   - `--backfill-days N` fetches the last N days instead. That history gives the model its negative examples and the
+     feed statistics, and it is what `evaluate` replays.
+2. **appletune**: the saved links and the blogroll. Saved links without text get their page downloaded
+   (`sources.fetch_missing_text`).
+3. **Blogs**: your posts, every `sources.refresh_blogs_days` days, or now with `--refresh-blogs`.
+4. **Feedback**: the optional ignored-pick negatives (`feedback.implicit_negatives`).
+
+Items stay in gazeta's database after FreshRSS purges them. The command prints how many feeds, items, stars, dislikes,
+saved links, blogroll entries, posts and ignored picks it stored. It exits with 1 when a step failed, and with 2 when
+FreshRSS is not configured.
+
+## `gazeta recommend`
+
+```
+gazeta recommend [--date YYYY-MM-DD] [--count N] [--dry-run] [--scores]
+```
+
+Chooses the picks of the day, today by default, and stores them in place of any picks already stored for that day.
+It prints them with their score and their reasons.
+
+| Option | Meaning |
+|---|---|
+| `-d`, `--date` | A past day uses the items that had arrived by its end and the feedback given before it. |
+| `-n`, `--count` | How many picks. Default: `ranking.daily_count`. |
+| `--dry-run` | Show the picks without storing them. Downloaded pages and computed vectors are still cached. |
+| `--scores` | Also show each pick's signals: `clf`, `knn`, `src`, `fresh`, `neg`, `boost` (see [the signals](how-it-works.md#the-signals)). |
+
+Picks of other days are never proposed again. The command exits with 1 when nothing could be picked, which usually
+means `gazeta sync` has not run.
+
+If you choose again a day that was already delivered, `deliver` skips the channels that already succeeded: use
+`gazeta deliver --force` to send the new picks.
+
+## `gazeta deliver`
+
+```
+gazeta deliver [--date YYYY-MM-DD] [--channel NAME]... [--force]
+```
+
+Sends the stored picks of the day to the enabled channels: `markdown`, `web`, `freshrss_label`, `telegram` and `kobo`.
+Each channel delivers a day once: a channel that already succeeded shows as `skipped`. A channel that fails does not
+stop the others.
+
+| Option | Meaning |
+|---|---|
+| `-d`, `--date` | The day to deliver. Default: today. |
+| `-C`, `--channel` | Only this channel; repeat the option for more. A channel disabled in the config is reported and ignored. |
+| `--force` | Deliver again to channels that already succeeded. Even then, the Kobo queue never gets the same day twice. |
+
+It exits with 1 when:
+- no picks are stored for the day;
+- no requested channel is enabled;
+- a channel failed.
+
+## `gazeta run`
+
+```
+gazeta run [--skip-sync] [--count N] [--force]
+```
+
+The daily job runs three steps:
+1. `sync`;
+2. `recommend` for today, unless today's picks are already stored;
+3. `deliver`.
+
+Running it again on the same day sends nothing new: the picks are reused, the channels that succeeded are skipped, and
+a channel that failed is tried again.
+
+| Option | Meaning |
+|---|---|
+| `--skip-sync` | Use the data already stored. |
+| `-n`, `--count` | How many picks, when picking. |
+| `--force` | Pick again and deliver again to every channel. |
+
+It exits with 1 when a sync step or a channel failed, or when nothing could be picked. It exits with 2 when FreshRSS
+is not configured, unless you pass `--skip-sync`.
+
+## `gazeta feedback`
+
+```
+gazeta feedback like URL
+gazeta feedback dislike URL
+```
+
+Records an explicit like (weight `sources.like_weight`) or dislike (weight `feedback.dislike_weight`). The text comes
+from FreshRSS when gazeta has the article, otherwise from the page. Liking a URL removes an earlier dislike of it, and
+the other way round. It exits with 1 for an invalid URL.
+
+You can give the same feedback without the terminal: save the article to appletune, star it in FreshRSS, or tag it
+with the dislike label.
+
+## `gazeta evaluate`
+
+```
+gazeta evaluate [--days 56] [--until YYYY-MM-DD] [--k N] [--horizon 14] [--tune] [--model NAME]
+```
+
+Replays the ranking on your history. See [evaluation](evaluation.md).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--days` | `56` | Length of the window, at least 7 days. |
+| `--until` | yesterday | Last day of the window. |
+| `--k` | `ranking.daily_count` | Picks per day that are judged. |
+| `--horizon` | `14` | Days within which a save still counts for an item. |
+| `--tune` | off | Search the best weights and print a `[ranking.weights]` block. |
+| `--model` | `embedding.model` | Embedding model to try instead of the configured one. |
+
+It exits with 1 when no day of the window has an item you later saved.
+
+## `gazeta profile`
+
+```
+gazeta profile [--clusters 8] [--days 30]
+```
+
+What gazeta has learned:
+- how many FreshRSS items it holds, and from which dates;
+- the labelled examples, by source;
+- up to 15 feeds you saved from, ordered by affinity;
+- your interests in `--clusters` groups (k-means on the positive examples), each with its keywords and a few example
+  titles;
+- the real precision of the picks of the last `--days` days: how many you then saved, starred or liked.

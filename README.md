@@ -48,7 +48,20 @@ Every signal fades with age: with the default half-life of one year, a link save
 
 Each of these becomes a percentile within the day's pool, then they are summed with weights. Explicit dislikes
 subtract, and optional keywords add or subtract. `gazeta evaluate --tune` finds the weights that work best on
-your own history.
+your own history. The full story, with the formulas and the setting behind each step, is in
+[docs/how-it-works.md](docs/how-it-works.md).
+
+## Documentation
+
+| Guide | What is in it |
+|---|---|
+| [Configuration](docs/configuration.md) | every setting, environment variables, secrets |
+| [Commands](docs/commands.md) | every command and option, exit codes |
+| [How it works](docs/how-it-works.md) | signals, score, selection, explanations, feedback |
+| [Evaluation](docs/evaluation.md) | the backtest, its metrics, tuning the weights, choosing the model |
+| [Deployment](docs/deployment.md) | install, scheduling, channel setup, backups, troubleshooting |
+| [Architecture](docs/architecture.md) | modules, storage, external services, design decisions |
+| [Development](docs/development.md) | setup, tests, conventions, releases |
 
 ## Requirements
 
@@ -70,7 +83,8 @@ To work on the code instead, use `make install`, then `uv run gazeta ...`.
 ## Configure
 
 `gazeta init` writes a commented config file. Set at least `freshrss.url` and `freshrss.username`, then
-enable the channels you want under `[delivery.*]`.
+enable the channels you want under `[delivery.*]`. Every setting is described in
+[docs/configuration.md](docs/configuration.md).
 
 Secrets live only in the environment, never in the file:
 
@@ -93,7 +107,7 @@ See [`.env.example`](.env.example).
 gazeta doctor                     # FreshRSS login, appletune, blogs, model download, channels
 gazeta sync --backfill-days 90    # history: needed to learn and to evaluate
 gazeta evaluate --tune            # how good is the ranking on your past weeks?
-gazeta recommend --dry-run        # today's picks with their reasons, nothing saved
+gazeta recommend --dry-run        # today's picks with their reasons, without storing them
 gazeta profile                    # favourite feeds, interest clusters, real precision
 ```
 
@@ -106,7 +120,8 @@ It reports recall, precision and nDCG at 10 for gazeta and for simple baselines 
 only, similarity only, classifier only), plus how many of your saved links were in FreshRSS at all, which is
 the ceiling of what any ranking can find. `--tune` searches the weights on the first two thirds of the window
 and checks them on the last third. It prints a `[ranking.weights]` block to paste into the config.
-`--model <name>` compares embedding models: see the `[embedding]` section of the config.
+`--model <name>` runs the same backtest with another embedding model. How to read the results:
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Daily run
 
@@ -118,6 +133,8 @@ once, and each channel receives them once. `--force` picks and delivers again.
 - **cron**: [`deploy/crontab.example`](deploy/crontab.example). It replaces the `curate.sh` line of
   kobo-morning-paper.
 - **Docker**: `docker compose run --rm gazeta run`, see [`compose.yaml`](compose.yaml).
+
+Step by step, with backups and troubleshooting: [docs/deployment.md](docs/deployment.md).
 
 Exit codes: `0` everything went fine, `1` something partially failed (a source, a channel, no picks), `2`
 configuration error.
@@ -132,25 +149,9 @@ configuration error.
 | Telegram | `delivery.telegram` | one message with titles, links and reasons |
 | Kobo | `delivery.kobo` | the URLs appended to kobo-morning-paper's `queue.txt` |
 
-**Web.** The files are static. Serve `output_dir` with nginx and set `delivery.web.base_url` to its public
-URL:
-
-```nginx
-location /gazeta/ {
-    alias /home/you/.local/share/gazeta/output/;
-}
-```
-
-You can subscribe to `feed.xml` from FreshRSS itself: gazeta recognises its own feed and never ranks it.
-
-**Telegram.**
-1. Create a bot with [@BotFather](https://t.me/BotFather) and put the token in `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`.
-2. Send the bot a message.
-3. Read your chat id from `https://api.telegram.org/bot<token>/getUpdates` and set it as `delivery.telegram.chat_id`.
-
-**Kobo.** Set `delivery.kobo.queue_file` to kobo-morning-paper's `queue.txt` (default `~/kobo-articles/queue.txt`).
-Only articles whose page could be extracted are queued, under a `# gazeta YYYY-MM-DD` line. Remove the
-`curate.sh` line from kobo-morning-paper's crontab: gazeta takes its place at 05:30.
+How to set up each channel (nginx for the web page, the Telegram bot, the Kobo queue) is in
+[docs/deployment.md](docs/deployment.md#channels). You can subscribe to `feed.xml` from FreshRSS itself:
+gazeta recognises its own feed and never ranks it.
 
 ## Feedback
 
@@ -174,8 +175,10 @@ weak negative examples.
 | `gazeta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
 | `gazeta run [--skip-sync] [--force] [--count N]` | the daily job |
 | `gazeta feedback like/dislike URL` | explicit feedback |
-| `gazeta evaluate [--days N] [--until D] [--model M] [--tune]` | leak-free backtest on your history |
-| `gazeta profile` | what gazeta learned about you |
+| `gazeta evaluate [--days N] [--until D] [--k N] [--horizon N] [--model M] [--tune]` | leak-free backtest on your history |
+| `gazeta profile [--clusters N] [--days N]` | what gazeta learned about you |
+
+Every option, and what each command prints: [docs/commands.md](docs/commands.md).
 
 ## Privacy
 
@@ -196,13 +199,5 @@ make check       # ruff, ty and the tests (no network, no model download)
 make help        # every target
 ```
 
-The code lives in `src/gazeta`:
-
-| Module | What it does |
-|---|---|
-| `sources/` | FreshRSS client, appletune, blogs, page extraction |
-| `profile.py` | the interest model |
-| `ranking/` | scoring, selection, explanations |
-| `delivery/` | the channels and their templates |
-| `pipeline.py` | the use cases that the CLI calls |
-| `evaluation.py` | the backtest |
+The workflow (tests, conventions, releases) is in [docs/development.md](docs/development.md), and how the code
+is organised in [docs/architecture.md](docs/architecture.md).

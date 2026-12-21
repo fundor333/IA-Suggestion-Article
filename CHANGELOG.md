@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### 📝 Docs
+
+- Add the user and developer documentation
+
 ### 🚀 Features
 
 - Pick the day's articles from FreshRSS with a local ranking

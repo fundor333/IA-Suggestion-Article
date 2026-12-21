@@ -1,0 +1,165 @@
+# Deployment and operations
+
+Gazeta is a command that runs once a day and exits. It needs:
+- network access to your FreshRSS;
+- about 0.5 GB of disk;
+- no GPU.
+
+It runs on Linux and macOS. If you use the Kobo channel, run it on the host of kobo-morning-paper, or mount that
+host's `~/kobo-articles`: they share `queue.txt`.
+
+## Install
+
+**With uv**, outside Docker:
+
+```sh
+git clone <repository> ~/src/gazeta
+uv tool install ~/src/gazeta    # puts the gazeta command in ~/.local/bin
+gazeta init                     # writes ~/.config/gazeta/config.toml
+```
+
+To update: `git -C ~/src/gazeta pull && uv tool install --reinstall ~/src/gazeta`.
+
+**With Docker.** The image runs as an unprivileged user (uid 1000), and [`compose.yaml`](../compose.yaml) mounts:
+
+| Path in the container | Content |
+|---|---|
+| `/config/config.toml` | your config, read-only (`GAZETA_CONFIG` points to it) |
+| `/data` | database and models, in the `gazeta-data` volume (`GAZETA_DATA_DIR`) |
+| `/output` | Markdown and web files, from `./output` (`GAZETA_OUTPUT_DIR`) |
+| `/kobo` | kobo-morning-paper's `~/kobo-articles` |
+
+```sh
+cp src/gazeta/data/config.example.toml config.toml    # then edit it
+cp .env.example .env                                  # then fill in the secrets
+docker compose build
+docker compose run --rm gazeta doctor
+```
+
+Three things to know with Docker:
+- The environment variables of the image win over `data_dir` and `output_dir` in the config.
+- Set `delivery.kobo.queue_file = "/kobo/queue.txt"`.
+- Folders you mount from the host, such as `./output` and `~/kobo-articles`, must be writable by uid 1000.
+
+## Secrets
+
+For systemd and cron, keep the secrets in a file that only you can read:
+
+```sh
+touch ~/.config/gazeta/gazeta.env && chmod 600 ~/.config/gazeta/gazeta.env
+```
+
+```sh
+# ~/.config/gazeta/gazeta.env
+GAZETA_FRESHRSS__API_PASSWORD=...
+GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN=...
+```
+
+With Docker Compose, the same lines go in `.env`, next to `compose.yaml`.
+
+## Schedule the daily run
+
+Run it before you start reading, and before kobo-morning-paper builds the EPUB at 06:00. The examples run at 05:30.
+
+**systemd user timer** (Linux), with [`deploy/gazeta.service`](../deploy/gazeta.service) and
+[`deploy/gazeta.timer`](../deploy/gazeta.timer):
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp deploy/gazeta.service deploy/gazeta.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now gazeta.timer
+loginctl enable-linger "$USER"           # run even when you are not logged in
+systemctl --user start gazeta.service    # try it now
+journalctl --user -u gazeta.service      # read the logs
+```
+
+With `Persistent=true`, a morning missed because the machine was off runs at the next boot.
+
+**cron.** [`deploy/crontab.example`](../deploy/crontab.example) has three variants: the `uv tool` install, a checkout,
+and Docker Compose. The logs go to `~/.local/state/gazeta.log`, and that folder must exist.
+
+**Docker Compose** alone:
+
+```
+30 5 * * *  cd /opt/gazeta && docker compose run --rm gazeta -q run
+```
+
+A failure exits with 1 (partial) or 2 (configuration), and systemd marks the unit as failed. The
+[commands](commands.md) page lists the exit codes.
+
+## Channels
+
+### kobo-morning-paper
+
+Gazeta takes the place of kobo-morning-paper's curation step:
+1. enable `[delivery.kobo]` and set `queue_file` to its `queue.txt` (default `~/kobo-articles/queue.txt`);
+2. remove the `curate.sh` line from kobo-morning-paper's crontab. Gazeta fills the queue at 05:30, and the 06:00 build
+   turns it into the EPUB.
+
+Every day gazeta appends a `# gazeta YYYY-MM-DD` comment, then one URL per line:
+- at most `max_items` URLs;
+- only articles whose page could be extracted.
+
+It locks the file while writing. It never appends the same day twice, even with `--force`.
+
+### Web page and Atom feed
+
+Enable `[delivery.web]`, serve `output_dir` with your web server, and set `base_url` to its public URL. With nginx:
+
+```nginx
+location /gazeta/ {
+    alias /home/you/.local/share/gazeta/output/;
+}
+```
+
+The URL in `base_url` would then be `https://your.host/gazeta/`. The output has three parts:
+- `index.html` shows the latest picks and links to the last 60 days with picks;
+- `archive/` keeps one page per day;
+- `feed.xml` holds the last `feed_days` days.
+
+Files are replaced atomically, so the server never serves half a page.
+
+You can subscribe to `feed.xml` in FreshRSS: gazeta recognises its own feed at `<base_url>/feed.xml` and never ranks
+it. If you subscribe through another address, add it to `ranking.exclude_feeds`.
+
+### FreshRSS label
+
+Enable `[delivery.freshrss_label]`: the picks get the `Gazeta` label in FreshRSS, and in every app that syncs with it.
+At each delivery, the label goes away from picks older than `retention_days`. The channel uses the same API password as
+the sync.
+
+### Telegram
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`.
+2. Send any message to the bot.
+3. Open `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` into `delivery.telegram.chat_id`.
+4. `gazeta doctor` checks the token, and `gazeta deliver --channel telegram` sends today's picks.
+
+The digest is split into as few messages as Telegram's 4096-character limit allows, with link previews off.
+
+## Upgrades, backups and disk
+
+- **Upgrades.** A new version migrates the database schema the first time it opens it.
+- **Backups.** Everything that matters is in `data_dir/gazeta.sqlite3`. Back it up with
+  `sqlite3 gazeta.sqlite3 ".backup gazeta-backup.sqlite3"`, or copy it while gazeta is not running. The `models/`
+  folder can be downloaded again.
+- **Disk.** The database grows with your FreshRSS history, because items are never deleted, and with the vectors of
+  every model you try.
+- **Moving.** Copy the database and the config file to the new host.
+
+## Troubleshooting
+
+Start with `gazeta doctor`, then rerun the failing command with `-v` for debug logs.
+
+| Symptom | What to check |
+|---|---|
+| `FreshRSS refused the login` | API access is enabled in FreshRSS. `GAZETA_FRESHRSS__API_PASSWORD` is the API password, not the login one. `freshrss.username` is right. |
+| `FreshRSS is not configured` (exit 2) | `freshrss.url`, `freshrss.username` and the password variable are all set where gazeta runs. Cron and systemd do not read your shell profile. |
+| TLS errors with a self-signed certificate | Set `freshrss.verify_tls = false`. |
+| `No candidate items … run gazeta sync first?` | The sync ran and fetched items. Check `window_hours` and `timezone`. |
+| `No picks` | Everything was filtered out: items already read (`include_read`), excluded feeds, or text shorter than `min_text_chars`. |
+| `Not enough examples to train the classifier` | Fewer than 5 positive or 5 negative examples. Sync appletune and the stars, and some FreshRSS history. |
+| `kobo queue` fails with `does not exist` | kobo-morning-paper's folder is not on this host, or is not mounted. |
+| `telegram` fails | Check the token and `chat_id`, and that you wrote to the bot first. |
+| `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
