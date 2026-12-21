@@ -105,6 +105,7 @@ history.
 
 The candidates are the items that reached FreshRSS (by crawl time) in the `window_hours` before the run. An item is
 left out when:
+
 - it has no URL, or neither a title nor any text;
 - it was picked on another day;
 - its URL is already one of your examples: saved, starred, liked, disliked, ignored, or one of your posts;
@@ -122,6 +123,7 @@ shorter than `min_text_chars`. trafilatura extracts the main text, and the longe
 where later syncs keep it. Then every candidate is scored again.
 
 Pages are fetched politely:
+
 - at most six sites at a time;
 - one request per second to the same site;
 - HTML only, up to 5 MB.
@@ -134,20 +136,20 @@ A page that could not be extracted is remembered and not fetched again. Candidat
 1. **Duplicates.** Candidates are sorted by score. A candidate is dropped when an already kept one has the same
    canonical URL, or a cosine similarity of at least `dedup_threshold` (0.93). The same story from two feeds therefore
    appears once, from the better-scored copy. Canonical URLs ignore these differences:
-   - `http` against `https`, `www.` and the default port;
-   - tracking parameters (`utm_*`, `fbclid`, `ref`…), the order of the other parameters, the fragment and a trailing
-     slash.
+    - `http` against `https`, `www.` and the default port;
+    - tracking parameters (`utm_*`, `fbclid`, `ref`…), the order of the other parameters, the fragment and a trailing
+      slash.
 2. **Variety.** Maximal Marginal Relevance picks one item at a time, taking the one that maximises
    `λ × relevance − (1 − λ) × redundancy`:
-   - relevance is the score rescaled to 0–1;
-   - redundancy is the highest similarity to an item already picked;
-   - λ is `mmr_lambda` (0.7).
+    - relevance is the score rescaled to 0–1;
+    - redundancy is the highest similarity to an item already picked;
+    - λ is `mmr_lambda` (0.7).
 
    Five articles on the same news do not fill the day, and no feed gets more than `max_per_feed` picks.
 3. **Exploration.** `exploration_slots` picks (1) are kept for a good but not top item:
-   - it comes from positions 11 to 30 of the deduplicated ranking (`exploration_ranks`);
-   - its feed is not already among the picks;
-   - it is drawn at random, with the date as seed.
+    - it comes from positions 11 to 30 of the deduplicated ranking (`exploration_ranks`);
+    - its feed is not already among the picks;
+    - it is drawn at random, with the date as seed.
 
    It shows you something beyond your usual sources, and your reaction teaches the model. When there is no such item,
    the slot goes back to the main selection, and there is always at least one main pick. Exploration picks come last
@@ -159,6 +161,7 @@ extracted, fetching the ones never tried. The Kobo queue gets only those; the ot
 ## Explanations
 
 Every pick carries its reasons, in every channel, in the `locale` language (Italian by default). In English:
+
 - the closest example: *Similar to “Title”, which you saved on November 2, 2026*. The line says *starred* or *liked*
   for those sources, and *Close to your post “Title”* for your own posts;
 - the feed's record: *From Feed name: you already saved 7 articles from this source*;
@@ -177,6 +180,7 @@ Every pick carries its reasons, in every channel, in the `locale` language (Ital
 ## Feedback
 
 Gazeta has no buttons: it learns from what you already do.
+
 - Save an article to appletune, which also puts it in your weeknotes.
 - Star it in FreshRSS.
 - Tag it with the `feedback.dislike_label` label in FreshRSS.

@@ -1,12 +1,13 @@
 # Configuration
 
 Gazeta reads one TOML file and the environment. `gazeta init` writes a commented copy of
-[`config.example.toml`](../src/gazeta/data/config.example.toml) for you to edit. Every key is optional and has a
+[`config.example.toml`][src/gazeta/data/config.example.toml] for you to edit. Every key is optional and has a
 default, so the file only needs what you change.
 
 ## Where settings come from
 
 **The file.** Gazeta reads the first of:
+
 1. the `--config`/`-c` option (the file must exist);
 2. the `GAZETA_CONFIG` environment variable;
 3. `~/.config/gazeta/config.toml`.
@@ -29,6 +30,7 @@ key, so typos do not go unnoticed.
 ## Secrets
 
 Secrets belong in the environment, never in the file. Three tools can load them from a file:
+
 - `uv run --env-file=.env`;
 - Docker Compose's `env_file`;
 - the systemd unit's `EnvironmentFile`.
@@ -240,6 +242,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 ## Without appletune or these blogs
 
 The defaults point at the author's own sites. To use gazeta for yourself:
+
 - set `sources.appletune.enabled`, `sources.hugo_blog.enabled` and `sources.ghost_blog.enabled` to `false`, or point
   the blog sources at your own Hugo `search.json` or Ghost site;
 - star the articles you like in FreshRSS, or use `gazeta feedback like URL`. Both are positive examples.
@@ -247,3 +250,5 @@ The defaults point at the author's own sites. To use gazeta for yourself:
 The classifier starts once there are at least five positive and five negative examples. Until then gazeta ranks by
 similarity, feed affinity and freshness. `gazeta evaluate` needs appletune, because it checks the ranking against the
 links you saved there.
+
+[src/gazeta/data/config.example.toml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/src/gazeta/data/config.example.toml

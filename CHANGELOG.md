@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### 📝 Docs
 
 - Add the user and developer documentation
+- Publish the documentation with Zensical on GitHub Pages
 
 ### 🚀 Features
 

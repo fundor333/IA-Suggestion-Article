@@ -30,6 +30,7 @@ gazeta init [--force]
 ```
 
 It does three things:
+
 - writes the commented config template to the config path, unless a file is already there (`--force` overwrites it);
 - creates `data_dir` and `output_dir`;
 - prints the next steps.
@@ -66,11 +67,11 @@ Copies new data into the local database in four independent steps. A step that f
 still run.
 
 1. **FreshRSS**: subscriptions, items, stars and the dislike label.
-   - The first sync fetches the last `window_hours`.
-   - Later syncs fetch everything since the previous one (with an hour of margin), and the whole `window_hours` again
-     so that read and star states stay current.
-   - `--backfill-days N` fetches the last N days instead. That history gives the model its negative examples and the
-     feed statistics, and it is what `evaluate` replays.
+    - The first sync fetches the last `window_hours`.
+    - Later syncs fetch everything since the previous one (with an hour of margin), and the whole `window_hours` again
+      so that read and star states stay current.
+    - `--backfill-days N` fetches the last N days instead. That history gives the model its negative examples and the
+      feed statistics, and it is what `evaluate` replays.
 2. **appletune**: the saved links and the blogroll. Saved links without text get their page downloaded
    (`sources.fetch_missing_text`).
 3. **Blogs**: your posts, every `sources.refresh_blogs_days` days, or now with `--refresh-blogs`.
@@ -119,6 +120,7 @@ stop the others.
 | `--force` | Deliver again to channels that already succeeded. Even then, the Kobo queue never gets the same day twice. |
 
 It exits with 1 when:
+
 - no picks are stored for the day;
 - no requested channel is enabled;
 - a channel failed.
@@ -130,6 +132,7 @@ gazeta run [--skip-sync] [--count N] [--force]
 ```
 
 The daily job runs three steps:
+
 1. `sync`;
 2. `recommend` for today, unless today's picks are already stored;
 3. `deliver`.
@@ -186,6 +189,7 @@ gazeta profile [--clusters 8] [--days 30]
 ```
 
 What gazeta has learned:
+
 - how many FreshRSS items it holds, and from which dates;
 - the labelled examples, by source;
 - up to 15 feeds you saved from, ordered by affinity;

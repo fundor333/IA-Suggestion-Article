@@ -1,6 +1,7 @@
 # Deployment and operations
 
 Gazeta is a command that runs once a day and exits. It needs:
+
 - network access to your FreshRSS;
 - about 0.5 GB of disk;
 - no GPU.
@@ -20,7 +21,7 @@ gazeta init                     # writes ~/.config/gazeta/config.toml
 
 To update: `git -C ~/src/gazeta pull && uv tool install --reinstall ~/src/gazeta`.
 
-**With Docker.** The image runs as an unprivileged user (uid 1000), and [`compose.yaml`](../compose.yaml) mounts:
+**With Docker.** The image runs as an unprivileged user (uid 1000), and [`compose.yaml`][compose.yaml] mounts:
 
 | Path in the container | Content |
 |---|---|
@@ -37,6 +38,7 @@ docker compose run --rm gazeta doctor
 ```
 
 Three things to know with Docker:
+
 - The environment variables of the image win over `data_dir` and `output_dir` in the config.
 - Set `delivery.kobo.queue_file = "/kobo/queue.txt"`.
 - Folders you mount from the host, such as `./output` and `~/kobo-articles`, must be writable by uid 1000.
@@ -61,8 +63,8 @@ With Docker Compose, the same lines go in `.env`, next to `compose.yaml`.
 
 Run it before you start reading, and before kobo-morning-paper builds the EPUB at 06:00. The examples run at 05:30.
 
-**systemd user timer** (Linux), with [`deploy/gazeta.service`](../deploy/gazeta.service) and
-[`deploy/gazeta.timer`](../deploy/gazeta.timer):
+**systemd user timer** (Linux), with [`deploy/gazeta.service`][deploy/gazeta.service] and
+[`deploy/gazeta.timer`][deploy/gazeta.timer]:
 
 ```sh
 mkdir -p ~/.config/systemd/user
@@ -76,7 +78,7 @@ journalctl --user -u gazeta.service      # read the logs
 
 With `Persistent=true`, a morning missed because the machine was off runs at the next boot.
 
-**cron.** [`deploy/crontab.example`](../deploy/crontab.example) has three variants: the `uv tool` install, a checkout,
+**cron.** [`deploy/crontab.example`][deploy/crontab.example] has three variants: the `uv tool` install, a checkout,
 and Docker Compose. The logs go to `~/.local/state/gazeta.log`, and that folder must exist.
 
 **Docker Compose** alone:
@@ -93,11 +95,13 @@ A failure exits with 1 (partial) or 2 (configuration), and systemd marks the uni
 ### kobo-morning-paper
 
 Gazeta takes the place of kobo-morning-paper's curation step:
+
 1. enable `[delivery.kobo]` and set `queue_file` to its `queue.txt` (default `~/kobo-articles/queue.txt`);
 2. remove the `curate.sh` line from kobo-morning-paper's crontab. Gazeta fills the queue at 05:30, and the 06:00 build
    turns it into the EPUB.
 
 Every day gazeta appends a `# gazeta YYYY-MM-DD` comment, then one URL per line:
+
 - at most `max_items` URLs;
 - only articles whose page could be extracted.
 
@@ -114,6 +118,7 @@ location /gazeta/ {
 ```
 
 The URL in `base_url` would then be `https://your.host/gazeta/`. The output has three parts:
+
 - `index.html` shows the latest picks and links to the last 60 days with picks;
 - `archive/` keeps one page per day;
 - `feed.xml` holds the last `feed_days` days.
@@ -163,3 +168,8 @@ Start with `gazeta doctor`, then rerun the failing command with `-v` for debug l
 | `kobo queue` fails with `does not exist` | kobo-morning-paper's folder is not on this host, or is not mounted. |
 | `telegram` fails | Check the token and `chat_id`, and that you wrote to the bot first. |
 | `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
+
+[compose.yaml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/compose.yaml
+[deploy/gazeta.service]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/gazeta.service
+[deploy/gazeta.timer]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/gazeta.timer
+[deploy/crontab.example]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/crontab.example

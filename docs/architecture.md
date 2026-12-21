@@ -74,11 +74,11 @@ Times are stored as UTC ISO 8601 strings, and "today" is computed in the configu
 ## A daily run
 
 1. **`Gazeta.sync`**:
-   - FreshRSS subscriptions and reading-list items go to `feeds` and `items`;
-   - the starred stream and the dislike label are mirrored into `examples`, so removing a star removes the example;
-   - appletune's saved links go to `examples`, and the blogroll to `state`;
-   - once a week, your posts go to `examples`;
-   - the optional ignored picks go to `examples`.
+    - FreshRSS subscriptions and reading-list items go to `feeds` and `items`;
+    - the starred stream and the dislike label are mirrored into `examples`, so removing a star removes the example;
+    - appletune's saved links go to `examples`, and the blogroll to `state`;
+    - once a week, your posts go to `examples`;
+    - the optional ignored picks go to `examples`.
 2. **`Gazeta.recommend`** runs `candidate_items`, `build_interest_model(as_of=now)`, `score_items`, `_enrich`,
    `select_picks` and `explain`, then `Storage.save_picks`.
 3. **`Gazeta.deliver`** builds a `Digest` from the stored picks, runs `deliver_all` over the enabled channels, and
@@ -124,6 +124,7 @@ the results.
 ## Extending
 
 **A new delivery channel:**
+
 1. add a settings section to `DeliverySettings` in `config.py` and to `data/config.example.toml`;
 2. write a class with a `name` and a `deliver(digest) -> str` method that raises on failure (see `delivery/base.py`);
 3. register it in `Gazeta.deliverers()` and in the CLI's `Channel` enum;
@@ -131,6 +132,7 @@ the results.
 5. add tests to `tests/test_delivery.py`.
 
 **A new source of examples:**
+
 1. add a value to `ExampleSource`, and its weight to `profile.source_weight`;
 2. write a fetcher in `sources/` that returns `Example`s;
 3. add a step to `Gazeta.sync` that stores them with `Storage.replace_examples(source, examples)`;

@@ -17,6 +17,9 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 
+# Documentation site built by Zensical (its .cache/ ignores itself)
+/site/
+
 # Secrets and local data (never commit them)
 .env
 /config.toml

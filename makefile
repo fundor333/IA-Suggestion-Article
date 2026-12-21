@@ -70,6 +70,14 @@ build: ## Build the wheel and the source distribution
 docker-build: ## Build the Docker image
 	@docker build -t gazeta:$$(uv version --short) -t gazeta:latest .
 
+.PHONY: docs
+docs: ## Preview the documentation site at http://localhost:8000
+	@uv run --only-group docs zensical serve
+
+.PHONY: docs-build
+docs-build: ## Build the documentation site into site/, failing on warnings
+	@uv run --only-group docs zensical build --clean --strict
+
 .PHONY: patch
 patch: ## Increment patch version
 	@uv version --bump patch

@@ -2,6 +2,7 @@
 
 `gazeta evaluate` answers one question: had gazeta been running in the past weeks, how many of the articles you went
 on to save would it have put in front of you? Use it for three things:
+
 - to check that the ranking beats simple rules;
 - to tune the weights;
 - to choose the embedding model.
@@ -27,6 +28,7 @@ For every day D of the window (by default, the 56 days up to yesterday):
 4. **Judgement.** Every strategy ranks the pool, and its first `--k` items (`daily_count`, 10) are judged.
 
 The backtest measures the ranking, not the whole daily run. It does not replay:
+
 - the read state at the time;
 - the excluded feeds and the muted keywords;
 - page enrichment and the `min_text_chars` filter.

@@ -53,6 +53,9 @@ your own history. The full story, with the formulas and the setting behind each 
 
 ## Documentation
 
+The documentation is published at **<https://fundor333.com/IA-Suggestion-Article/>**. The same guides are in
+[`docs/`](docs/):
+
 | Guide | What is in it |
 |---|---|
 | [Configuration](docs/configuration.md) | every setting, environment variables, secrets |

@@ -1,0 +1,98 @@
+# Documentation site, built with Zensical (https://zensical.org/) and published to GitHub Pages by
+# .github/workflows/docs.yml. Preview it locally with `make docs`.
+
+[project]
+site_name = "Gazeta"
+site_description = "Daily reading picks from your FreshRSS, ranked locally by what you already saved and wrote."
+site_author = "Fundor333"
+# GitHub serves project pages under the custom domain of the account's user site.
+site_url = "https://fundor333.com/IA-Suggestion-Article/"
+copyright = "Copyright &copy; 2026 Fundor333"
+
+repo_url = "https://github.com/fundor333/IA-Suggestion-Article"
+repo_name = "fundor333/IA-Suggestion-Article"
+# Changes go to develop first (git-flow), so the edit button opens the page there.
+edit_uri = "edit/develop/docs/"
+
+nav = [
+  { "Home" = "index.md" },
+  { "User guide" = [
+    { "Configuration" = "configuration.md" },
+    { "Commands" = "commands.md" },
+    { "How it works" = "how-it-works.md" },
+    { "Evaluation" = "evaluation.md" },
+    { "Deployment" = "deployment.md" },
+  ] },
+  { "Developer guide" = [
+    { "Architecture" = "architecture.md" },
+    { "Development" = "development.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.action.edit",
+  "content.action.view",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[project.theme.icon]
+logo = "lucide/newspaper"
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/fundor333/IA-Suggestion-Article"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.betterem = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
