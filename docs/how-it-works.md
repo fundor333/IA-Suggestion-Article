@@ -7,8 +7,8 @@ which setting controls each step. Settings are in [configuration](configuration.
 sync ─► candidates ─► model ─► score ─► enrich ─► select ─► explain ─► deliver
 ```
 
-1. **Sync** copies new FreshRSS items and your feedback into the local database (see
-   [`gazeta sync`](commands.md#gazeta-sync)).
+1. **Sync** copies new FreshRSS items, the entries of your [feed collection](configuration.md#the-feed-collection)
+   and your feedback into the local database (see [`gazeta sync`](commands.md#gazeta-sync)).
 2. **Candidates** are the items of the last `window_hours` that you may want to read.
 3. **The model** is trained from scratch on every signal you gave before now. It takes seconds, because the vectors
    are cached.
@@ -103,7 +103,8 @@ history.
 
 ## Candidates
 
-The candidates are the items that reached FreshRSS (by crawl time) in the `window_hours` before the run. An item is
+The candidates are the items that reached FreshRSS (by crawl time) in the `window_hours` before the run, and the
+entries of the feed collection published in the same window. An item is
 left out when:
 
 - it has no URL, or neither a title nor any text;

@@ -38,6 +38,7 @@ from gazeta.ranking.selection import (
 )
 from gazeta.sources.appletune import EMPTY_BLOGROLL, Blogroll, fetch_blogroll, fetch_saved_links
 from gazeta.sources.extractor import ArticleExtractor
+from gazeta.sources.feed_collection import FeedCollection, fetch_feed
 from gazeta.sources.freshrss import (
     READING_LIST,
     STARRED,
@@ -186,6 +187,7 @@ class Gazeta:
         report = SyncReport()
         steps: list[tuple[str, Callable[[], None]]] = [
             ("freshrss", lambda: self._sync_freshrss(report, backfill_days=backfill_days, now=now)),
+            ("feed collection", lambda: self._sync_feed_collection(report, now=now)),
             ("appletune", lambda: self._sync_appletune(report)),
             ("blogs", lambda: self._sync_blogs(report, force=refresh_blogs, now=now)),
             ("feedback", lambda: self._sync_implicit_feedback(report, now=now)),
@@ -221,6 +223,37 @@ class Gazeta:
                 client, label_stream(dislike_label), ExampleSource.DISLIKE_LABEL, now=now
             )
         self.storage.set_state(STATE_LAST_SYNC, to_iso(now))
+
+    def feed_collection(self) -> FeedCollection | None:
+        """The feed collection, or None when it is turned off."""
+        config = self.settings.sources.feeds
+        if not config.enabled or config.file is None:
+            return None
+        return FeedCollection.load(config.file)
+
+    def _sync_feed_collection(self, report: SyncReport, *, now: datetime) -> None:
+        """Download the feeds of ``feeds.toml``. A broken feed is skipped; all of them broken is an error."""
+        collection = self.feed_collection()
+        if collection is None or not collection.feeds:
+            return
+        feeds, items, failed = [], [], []
+        for collected in collection.feeds:
+            try:
+                fetched = fetch_feed(self.http, collected, now)
+            except (httpx.HTTPError, ValueError) as exc:
+                logger.warning("Feed %s skipped: %s", collected.url, exc)
+                failed.append(collected.url)
+                continue
+            feeds.append(collected.as_feed(fetched.title))
+            items.extend(fetched.items)
+        if feeds:
+            report.counts["collection_feeds"] = self.storage.upsert_feeds(feeds, now)
+            report.counts["collection_items"] = self._store_stream(items, now)
+        if failed:
+            report.counts["collection_failed"] = len(failed)
+        if not feeds:
+            msg = f"none of the {len(failed)} feeds could be read: {', '.join(failed)}"
+            raise ValueError(msg)
 
     def _store_stream(self, items: Iterable[Item], now: datetime) -> int:
         """Store a (possibly long) stream of items in batches."""

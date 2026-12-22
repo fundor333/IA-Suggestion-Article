@@ -16,6 +16,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
 from pydantic import ValidationError
 from rich.console import Console
@@ -37,11 +38,13 @@ from gazeta.delivery.base import DeliveryReport
 from gazeta.doctor import Doctor, Status
 from gazeta.evaluation import EvaluationReport, Metrics, evaluate
 from gazeta.feedback import pick_precision, record_feedback
+from gazeta.http import make_http_client
 from gazeta.i18n import explanation_lines
 from gazeta.insights import interest_clusters, top_feeds
 from gazeta.models import Pick, Polarity
 from gazeta.pipeline import Gazeta, SyncReport
 from gazeta.ranking.scoring import Candidate
+from gazeta.sources.feed_collection import HEADER, CollectedFeed, FeedCollection, discover_feed, with_details
 from gazeta.timeutils import get_zone, local_today, utcnow
 
 EXIT_PARTIAL = 1
@@ -63,6 +66,10 @@ app = typer.Typer(
 )
 feedback_app = typer.Typer(help="Tell gazeta what you liked or disliked.", no_args_is_help=True)
 app.add_typer(feedback_app, name="feedback")
+feeds_app = typer.Typer(
+    help="Manage the feed collection: feeds that gazeta downloads by itself, besides FreshRSS.", no_args_is_help=True
+)
+app.add_typer(feeds_app, name="feeds")
 
 
 class Channel(StrEnum):
@@ -207,13 +214,18 @@ def init(
     settings = _settings(ctx)
     for folder in (settings.data_dir, settings.resolved_output_dir):
         folder.mkdir(parents=True, exist_ok=True)
+    feeds = settings.sources.feeds.file
+    if settings.sources.feeds.enabled and feeds is not None and not feeds.exists():
+        feeds.write_text(HEADER, encoding="utf-8")
+        console.print(f"Wrote {feeds} (empty feed collection)", highlight=False)
     console.print(
         "\nNext steps:\n"
         f"  1. edit {target} (FreshRSS URL and user, channels to enable)\n"
         f"  2. put the FreshRSS API password (and the Telegram bot token) in {secrets}\n"
         "  3. gazeta doctor\n"
         "  4. gazeta sync --backfill-days 90\n"
-        "  5. gazeta evaluate --tune, then gazeta recommend --dry-run",
+        "  5. gazeta evaluate --tune, then gazeta recommend --dry-run\n"
+        "  6. optional: gazeta feeds add URL, for feeds you want ranked but not in FreshRSS",
         highlight=False,
     )
 
@@ -541,6 +553,86 @@ def profile(
         )
     else:
         console.print(f"No picks in the last {days} days yet.")
+
+
+# ---------------------------------------------------------------------------------- feed collection
+def _collection(ctx: typer.Context) -> FeedCollection:
+    """Load the feed collection, turning a broken file into exit code 2."""
+    settings = _settings(ctx)
+    path = settings.sources.feeds.file or resolve_config_path(_state(ctx).config_path).with_name("feeds.toml")
+    if not settings.sources.feeds.enabled:
+        err_console.print("[yellow]sources.feeds.enabled is false: sync ignores the collection[/]")
+    try:
+        return FeedCollection.load(path)
+    except ConfigFileError as exc:
+        err_console.print(f"[bold red]Configuration error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_CONFIG) from None
+
+
+@feeds_app.command("add")
+def feeds_add(
+    ctx: typer.Context,
+    url: Annotated[str, typer.Argument(help="Feed URL, or the URL of a site that announces its feed.")],
+    title: Annotated[str | None, typer.Option("--title", "-t", help="Title to show instead of the feed's.")] = None,
+    category: Annotated[
+        list[str] | None, typer.Option("--category", "-c", help="Category, as in exclude_categories (repeatable).")
+    ] = None,
+    no_check: Annotated[bool, typer.Option("--no-check", help="Add the URL as is, without downloading it.")] = False,
+) -> None:
+    """Add a feed to the collection, after checking that it is RSS or Atom."""
+    collection = _collection(ctx)
+    settings = _settings(ctx)
+    if no_check:
+        if "://" not in url:
+            err_console.print("[bold red]With --no-check the URL must be absolute (https://...)[/]")
+            raise typer.Exit(EXIT_CONFIG)
+        feed = CollectedFeed(url=url.strip())
+    else:
+        with make_http_client(user_agent=settings.user_agent, timeout=settings.http_timeout) as http:
+            try:
+                feed = discover_feed(http, url)
+            except (httpx.HTTPError, ValueError) as exc:
+                err_console.print(f"[bold red]Not added:[/] {exc}", highlight=False)
+                raise typer.Exit(EXIT_PARTIAL) from None
+    feed = with_details(feed, title=title, categories=category or [], added=local_today(get_zone(settings.timezone)))
+    if not collection.add(feed):
+        console.print(f"Already in the collection: {feed.url}", highlight=False)
+        return
+    collection.save()
+    console.print(f"Added {feed.label} ({feed.url}) to {collection.path}", highlight=False)
+
+
+@feeds_app.command("remove")
+def feeds_remove(
+    ctx: typer.Context,
+    ref: Annotated[str, typer.Argument(help="Feed URL or exact title (case-insensitive).")],
+) -> None:
+    """Remove a feed from the collection. Its items already stored stay in the database."""
+    collection = _collection(ctx)
+    removed = collection.remove(ref)
+    if removed is None:
+        err_console.print(f"[bold red]No feed matches[/] {ref!r} in {collection.path}", highlight=False)
+        raise typer.Exit(EXIT_PARTIAL)
+    collection.save()
+    console.print(f"Removed {removed.label} ({removed.url})", highlight=False)
+
+
+@feeds_app.command("list")
+def feeds_list(ctx: typer.Context) -> None:
+    """Show the feeds of the collection."""
+    collection = _collection(ctx)
+    if not collection.feeds:
+        console.print(f"No feeds in {collection.path}: add one with `gazeta feeds add URL`.", highlight=False)
+        return
+    table = Table(title=f"Feed collection ({collection.path})")
+    table.add_column("Title")
+    table.add_column("URL", overflow="fold")
+    table.add_column("Categories")
+    table.add_column("Added")
+    for feed in collection.feeds:
+        added = feed.added.isoformat() if feed.added else ""
+        table.add_row(Text(feed.label), Text(feed.url), Text(", ".join(feed.categories)), added)
+    console.print(table)
 
 
 if __name__ == "__main__":  # pragma: no cover

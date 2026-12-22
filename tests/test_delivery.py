@@ -23,6 +23,7 @@ from gazeta.delivery.render import markdown_escape, markdown_url
 from gazeta.delivery.telegram import TelegramDeliverer, pack_messages
 from gazeta.delivery.web import FALLBACK_FEED_ID, WebDeliverer, entry_id, entry_timestamp
 from gazeta.models import ExampleSource, Explanation, Item, Pick
+from gazeta.sources.feed_collection import ITEM_ID_PREFIX
 from gazeta.sources.freshrss import FreshRSSClient
 from gazeta.storage import Storage
 from gazeta.timeutils import get_zone
@@ -249,6 +250,20 @@ def test_freshrss_label_adds_and_expires(storage: Storage, make_item) -> None:
     assert fake.calls[0] == ([p.item.id for p in today], "user/-/label/Gazeta", None)
     assert fake.calls[1] == (sorted(p.item.id for p in old), None, "user/-/label/Gazeta")
     assert "removed the label from 2" in detail
+    assert "feed collection" not in detail
+
+
+def test_freshrss_label_skips_the_feed_collection(storage: Storage, make_item) -> None:
+    picks = make_picks(make_item)
+    picks[1].item.id = f"{ITEM_ID_PREFIX}abc"
+    fake = FakeFreshRSS()
+    deliverer = FreshRSSLabelDeliverer(
+        lambda: cast("FreshRSSClient", fake), storage, FreshRSSLabelDeliverySettings(label="Gazeta")
+    )
+    detail = deliverer.deliver(make_digest(picks))
+    assert fake.calls[0][0] == [picks[0].item.id, picks[2].item.id]
+    assert "labelled 2 items" in detail
+    assert "1 picks from the feed collection are not in FreshRSS" in detail
 
 
 # ---------------------------------------------------------------------------- deliver_all

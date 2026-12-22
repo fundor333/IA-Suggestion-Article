@@ -14,8 +14,8 @@ The name comes from the *gazeta*, the Venetian coin that bought the first news s
 
 ```
 05:30  gazeta run
-  1. sync      FreshRSS (new items, subscriptions, stars, dislike label), appletune (saved links, blogroll),
-               your blogs (weekly)
+  1. sync      FreshRSS (new items, subscriptions, stars, dislike label), your feed collection (feeds.toml),
+               appletune (saved links, blogroll), your blogs (weekly)
   2. embed     title + beginning of the text → multilingual embedding (fastembed/ONNX), cached in SQLite
   3. model     positives (saved, starred, liked, your posts) vs. random unsaved items → logistic regression,
                nearest saved articles, how often you save from each feed
@@ -156,6 +156,13 @@ How to set up each channel (nginx for the web page, the Telegram bot) is in
 [docs/deployment.md](docs/deployment.md#channels). You can subscribe to `feed.xml` from FreshRSS itself:
 gazeta recognises its own feed and never ranks it.
 
+## Feeds outside FreshRSS
+
+Feeds you want ranked without subscribing to them in FreshRSS go in `feeds.toml`, next to `config.toml`. You don't
+need to edit it: `gazeta feeds add URL` (a feed, or a site whose feed gazeta finds), `gazeta feeds remove URL` and
+`gazeta feeds list` manage it. At every sync gazeta downloads them, and their entries compete with the FreshRSS items.
+Details: [docs/configuration.md](docs/configuration.md#the-feed-collection).
+
 ## Feedback
 
 You don't need a new habit:
@@ -178,6 +185,7 @@ weak negative examples.
 | `gazeta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
 | `gazeta run [--skip-sync] [--force] [--count N]` | the daily job |
 | `gazeta feedback like/dislike URL` | explicit feedback |
+| `gazeta feeds add/remove/list` | manage the feed collection, `feeds.toml` |
 | `gazeta evaluate [--days N] [--until D] [--k N] [--horizon N] [--model M] [--tune]` | leak-free backtest on your history |
 | `gazeta profile [--clusters N] [--days N]` | what gazeta learned about you |
 

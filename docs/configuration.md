@@ -5,6 +5,9 @@ environment. `gazeta init` writes a commented copy of [`config.example.toml`][sr
 for you to edit, and a private `secrets.toml` next to it. Every key is optional and has a default, so the files
 only need what you change.
 
+A third file, `feeds.toml`, holds the [feed collection](#the-feed-collection): feeds that gazeta downloads by itself,
+besides FreshRSS. The `gazeta feeds` commands fill it for you.
+
 ## Where settings come from
 
 **The file.** Gazeta reads the first of:
@@ -75,9 +78,45 @@ Gazeta keeps secrets as secret values and never writes them to the logs.
 |---|---|---|
 | `data_dir` | `~/.local/share/gazeta` | `gazeta.sqlite3`, everything gazeta knows (see [storage](architecture.md#storage)) |
 | `embedding.cache_dir` | `<data_dir>/models` | the downloaded embedding models |
+| `sources.feeds.file` | `feeds.toml` next to the config file | the [feed collection](#the-feed-collection) |
 | `output_dir` | `<data_dir>/output` | `archive/YYYY-MM-DD.md` from the Markdown channel; `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` from the web channel |
 
 `~` is expanded in every path.
+
+## The feed collection
+
+FreshRSS stays the main source, but some feeds you may want ranked without subscribing to them there. List them in
+`feeds.toml`, next to `config.toml` (`~/.config/gazeta/feeds.toml` by default). At every sync gazeta downloads each
+feed and its entries become candidates like the FreshRSS items: same filters, same score, same channels.
+
+You do not need to edit the file. The [`gazeta feeds`](commands.md#gazeta-feeds) commands manage it:
+
+```sh
+gazeta feeds add https://simonwillison.net/          # a site: gazeta finds the feed its page announces
+gazeta feeds add https://example.com/feed.xml -c Tech # a feed, with a category for exclude_categories
+gazeta feeds list
+gazeta feeds remove https://example.com/feed.xml
+```
+
+The file is plain TOML, one `[[feed]]` table per feed, and you can edit it by hand too. Only `url` is required:
+
+```toml
+[[feed]]
+url = "https://simonwillison.net/atom/everything/"
+title = "Simon Willison's Weblog"
+categories = ["Tech"]
+added = 2026-12-22
+```
+
+A few things to know:
+
+- An entry counts as arrived when it was published, so a feed you just added brings its recent entries, not its
+  whole backlog.
+- There is no read state outside FreshRSS: an entry stays a candidate for `window_hours`, unless it is picked.
+- The FreshRSS label channel cannot tag these entries, because they are not in FreshRSS. The other channels get them.
+- A feed that cannot be downloaded is skipped and counted in the sync report. The sync step fails only when none of
+  them can be read.
+- `exclude_feeds` takes their URL or title, `exclude_categories` their `categories`.
 
 ## Reference
 
@@ -115,6 +154,13 @@ password in *Profile → API management*.
 | `like_weight` | `1.0` | Weight of `gazeta feedback like`. |
 | `refresh_blogs_days` | `7` | How often the blogs are read again. `gazeta sync --refresh-blogs` forces it. |
 | `fetch_missing_text` | `true` | Download the page of saved links that have no text. Each URL is tried once, and failures are remembered. |
+
+#### `[sources.feeds]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Download the feeds of the [feed collection](#the-feed-collection) at every sync. |
+| `file` | `""` | The collection file. Empty means `feeds.toml` next to the config file. |
 
 #### `[sources.appletune]`
 

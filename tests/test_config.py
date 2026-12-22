@@ -117,5 +117,12 @@ def test_secrets_file_is_validated(tmp_path: Path) -> None:
         load_settings(config)
 
 
+def test_feed_collection_file(tmp_path: Path) -> None:
+    config = write(tmp_path / "config.toml", "")
+    assert load_settings(config).sources.feeds.file == tmp_path / "feeds.toml"
+    write(config, '[sources.feeds]\nfile = "~/my-feeds.toml"\n')
+    assert load_settings(config).sources.feeds.file == Path("~/my-feeds.toml").expanduser()
+
+
 def test_secrets_path_follows_the_config(tmp_path: Path) -> None:
     assert secrets_path(tmp_path / "conf" / "gazeta.toml") == tmp_path / "conf" / "secrets.toml"

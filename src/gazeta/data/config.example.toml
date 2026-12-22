@@ -56,6 +56,13 @@ enabled = true
 base_url = "https://digitaltearoom.com"
 weight = 0.5
 
+[sources.feeds]
+# Feeds that gazeta downloads by itself, besides FreshRSS, ranked like the FreshRSS items.
+# Manage them with `gazeta feeds add URL`, `gazeta feeds remove URL` and `gazeta feeds list`.
+enabled = true
+# Empty: feeds.toml next to this file.
+file = ""
+
 [embedding]
 # Local model run by fastembed (ONNX, no GPU needed). Compare alternatives with
 # `gazeta evaluate --model <name>`:

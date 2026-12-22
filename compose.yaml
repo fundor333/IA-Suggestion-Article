@@ -18,6 +18,7 @@ services:
     volumes:
       - ./config.toml:/config/config.toml:ro
       # - ./secrets.toml:/config/secrets.toml:ro
+      # The feed collection: set sources.feeds.file = "/data/feeds.toml" in config.toml, /config is read-only.
       - gazeta-data:/data
       # Serve this folder with nginx for the web channel (index.html, feed.xml, archive/).
       - ./output:/output

@@ -35,6 +35,7 @@ It does four things:
 - writes the secrets template to `secrets.toml` in the same folder, readable only by you (permissions 600), unless a
   file is already there. `--force` never overwrites it;
 - creates `data_dir` and `output_dir`;
+- writes an empty feed collection, `feeds.toml`, unless a file is already there;
 - prints the next steps.
 
 ## `gazeta doctor`
@@ -55,6 +56,7 @@ fails.
 | appletune | reads the blogroll |
 | fundor333.com | reads `search.json` |
 | ghost blog | reads the RSS feed |
+| feed collection | reads `feeds.toml` and counts its feeds; fine when the file is missing |
 | embedding model | loads the model, downloading it the first time, and embeds a sentence. `--skip-model` skips this. |
 | telegram | calls `getMe` with the token; fails when `chat_id` is empty |
 | web | shows where the files go and the public URL |
@@ -65,7 +67,7 @@ fails.
 gazeta sync [--backfill-days N] [--refresh-blogs]
 ```
 
-Copies new data into the local database in four independent steps. A step that fails is reported and the others
+Copies new data into the local database in five independent steps. A step that fails is reported and the others
 still run.
 
 1. **FreshRSS**: subscriptions, items, stars and the dislike label.
@@ -74,10 +76,12 @@ still run.
       so that read and star states stay current.
     - `--backfill-days N` fetches the last N days instead. That history gives the model its negative examples and the
       feed statistics, and it is what `evaluate` replays.
-2. **appletune**: the saved links and the blogroll. Saved links without text get their page downloaded
+2. **Feed collection**: every feed of `feeds.toml` (see [`gazeta feeds`](#gazeta-feeds)). A feed that cannot be read
+   is skipped and counted; the step fails only when none can be read.
+3. **appletune**: the saved links and the blogroll. Saved links without text get their page downloaded
    (`sources.fetch_missing_text`).
-3. **Blogs**: your posts, every `sources.refresh_blogs_days` days, or now with `--refresh-blogs`.
-4. **Feedback**: the optional ignored-pick negatives (`feedback.implicit_negatives`).
+4. **Blogs**: your posts, every `sources.refresh_blogs_days` days, or now with `--refresh-blogs`.
+5. **Feedback**: the optional ignored-pick negatives (`feedback.implicit_negatives`).
 
 Items stay in gazeta's database after FreshRSS purges them. The command prints how many feeds, items, stars, dislikes,
 saved links, blogroll entries, posts and ignored picks it stored. It exits with 1 when a step failed, and with 2 when
@@ -164,6 +168,32 @@ the other way round. It exits with 1 for an invalid URL.
 
 You can give the same feedback without the terminal: save the article to appletune, star it in FreshRSS, or tag it
 with the dislike label.
+
+## `gazeta feeds`
+
+```
+gazeta feeds add URL [--title TITLE] [--category NAME]... [--no-check]
+gazeta feeds remove URL_OR_TITLE
+gazeta feeds list
+```
+
+Manages the [feed collection](configuration.md#the-feed-collection), `feeds.toml` next to the config file: feeds that
+gazeta downloads by itself at every sync, besides FreshRSS.
+
+- `add` downloads the URL. If it is an RSS or Atom feed, it is added with its title. If it is a web page, gazeta adds
+  the feed the page announces (`<link rel="alternate">`). The URL may omit `https://`.
+- `remove` takes the feed URL, in any form that points to the same address, or its exact title, case-insensitive.
+  Items already stored stay in the database.
+- `list` shows title, URL, categories and the day each feed was added.
+
+| Option of `add` | Meaning |
+|---|---|
+| `-t`, `--title` | Title to show instead of the feed's own. |
+| `-c`, `--category` | A category, as matched by `exclude_categories`. Repeat it for more. |
+| `--no-check` | Add the URL as it is, without downloading it. It must then be an absolute feed URL. |
+
+`add` exits with 1 when the URL cannot be downloaded or has no feed; adding a feed that is already there is not an
+error. `remove` exits with 1 when no feed matches. A `feeds.toml` that is not valid exits with 2.
 
 ## `gazeta evaluate`
 

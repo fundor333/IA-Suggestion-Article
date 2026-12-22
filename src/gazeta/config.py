@@ -2,8 +2,9 @@
 
 Options live in a TOML file (see ``data/config.example.toml``). Secrets live in
 ``secrets.toml``, next to it (see ``data/secrets.example.toml``), or in the environment.
-Environment variables override both files: they use the ``GAZETA_`` prefix and ``__``
-between nested keys, e.g. ``GAZETA_FRESHRSS__API_PASSWORD``.
+The feed collection, ``feeds.toml``, sits in the same folder (see ``gazeta.sources.feed_collection``).
+Environment variables override both files: they use the ``GAZETA_`` prefix and ``__`` between
+nested keys, e.g. ``GAZETA_FRESHRSS__API_PASSWORD``.
 
 The config file is looked up in this order: the ``--config`` option, the ``GAZETA_CONFIG``
 variable, then ``~/.config/gazeta/config.toml``. Missing files are fine: defaults and
@@ -23,6 +24,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 DEFAULT_CONFIG_PATH = Path("~/.config/gazeta/config.toml")
 CONFIG_ENV_VAR = "GAZETA_CONFIG"
 SECRETS_FILE_NAME = "secrets.toml"
+FEEDS_FILE_NAME = "feeds.toml"
 
 
 class ConfigurationError(RuntimeError):
@@ -83,12 +85,26 @@ class GhostBlogSettings(_Section):
     weight: float = 0.5
 
 
+class FeedCollectionSettings(_Section):
+    """Feeds that gazeta downloads by itself, listed in ``feeds.toml``."""
+
+    enabled: bool = True
+    file: Path | None = None
+    """The collection file; defaults to ``feeds.toml`` next to the config file."""
+
+    @field_validator("file")
+    @classmethod
+    def _expand(cls, value: Path | None) -> Path | None:
+        return value.expanduser() if value is not None else None
+
+
 class SourcesSettings(_Section):
     """Where positives come from and how much each source counts."""
 
     appletune: AppletuneSettings = Field(default_factory=AppletuneSettings)
     hugo_blog: HugoBlogSettings = Field(default_factory=HugoBlogSettings)
     ghost_blog: GhostBlogSettings = Field(default_factory=GhostBlogSettings)
+    feeds: FeedCollectionSettings = Field(default_factory=FeedCollectionSettings)
     starred_weight: float = 0.8
     like_weight: float = 1.0
     refresh_blogs_days: int = 7
@@ -287,6 +303,11 @@ def secrets_path(config_path: Path) -> Path:
     return config_path.with_name(SECRETS_FILE_NAME)
 
 
+def feeds_path(config_path: Path) -> Path:
+    """Return the default feed collection for ``config_path``: ``feeds.toml`` in the same folder."""
+    return config_path.with_name(FEEDS_FILE_NAME)
+
+
 def _read_toml(path: Path) -> dict[str, Any]:
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
@@ -336,4 +357,9 @@ def load_settings(config_path: Path | None = None, **overrides: Any) -> Settings
     if secrets.is_file():
         data = _merge(data, _read_toml(secrets))
     data.update(overrides)
+    sources = data.setdefault("sources", {})
+    if isinstance(sources, dict):
+        feeds = sources.setdefault("feeds", {})
+        if isinstance(feeds, dict) and not feeds.get("file"):
+            feeds["file"] = str(feeds_path(path))
     return Settings(**data)

@@ -38,6 +38,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 | `sources/freshrss.py` | Google Reader API client. |
 | `sources/appletune.py` | Saved links and blogroll. |
 | `sources/hugo_blog.py`, `sources/ghost_blog.py` | The owner's posts. |
+| `sources/feed_collection.py` | `feeds.toml`: reading and writing it, feed discovery, entries turned into items. |
 | `sources/extractor.py` | Polite page download and text extraction with trafilatura. |
 | `profile.py` | Example weights, sampled negatives, classifier, nearest neighbours, feed affinity. |
 | `ranking/scoring.py` | The signals and the score. |
@@ -95,6 +96,7 @@ so it runs the production code with no possible look-ahead.
 | appletune | `/api/linksaved/` and `/api/blogrollrow/` (`?format=json`) | sync |
 | Hugo blog | `search.json` | sync, weekly |
 | Ghost blog | `/rss/`, `/sitemap-posts.xml`, then the posts missing from the feed | sync, weekly |
+| Feeds of the collection | each feed URL; for `gazeta feeds add`, also the page that announces the feed | sync, `gazeta feeds add` |
 | Article sites | the article page | enrichment, saved links without text, `gazeta feedback` |
 | Telegram Bot API | `getMe`, `sendMessage` | `doctor`, the Telegram channel |
 | Hugging Face | the model files, through fastembed | first use of a model |

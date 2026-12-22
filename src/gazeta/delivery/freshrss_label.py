@@ -2,6 +2,7 @@
 
 The owner opens the label in FreshRSS (or any app that syncs with it) to read the picks.
 The label is removed from older picks after ``retention_days`` so the view stays short.
+Picks from the feed collection are not in FreshRSS, so they are left out.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from datetime import timedelta
 
 from gazeta.config import FreshRSSLabelDeliverySettings
 from gazeta.delivery.base import Digest
+from gazeta.sources.feed_collection import is_collected_item
 from gazeta.sources.freshrss import FreshRSSClient, label_stream
 from gazeta.storage import Storage
 
@@ -37,12 +39,16 @@ class FreshRSSLabelDeliverer:
         """Tag the picks and clean up the expired ones."""
         client = self._client_factory()
         label = label_stream(self._settings.label)
-        current = [pick.item.id for pick in digest.picks]
+        current = [pick.item.id for pick in digest.picks if not is_collected_item(pick.item.id)]
+        outside = len(digest.picks) - len(current)
         client.edit_tag(current, add=label)
 
         cutoff = digest.day - timedelta(days=self._settings.retention_days)
         expired = {
-            pick.item.id for pick in self._storage.picks_between(cutoff - timedelta(days=_CLEANUP_WINDOW_DAYS), cutoff)
+            pick.item.id
+            for pick in self._storage.picks_between(cutoff - timedelta(days=_CLEANUP_WINDOW_DAYS), cutoff)
+            if not is_collected_item(pick.item.id)
         } - set(current)
         client.edit_tag(sorted(expired), remove=label)
-        return f"labelled {len(current)} items as {self._settings.label!r}, removed the label from {len(expired)}"
+        summary = f"labelled {len(current)} items as {self._settings.label!r}, removed the label from {len(expired)}"
+        return f"{summary} ({outside} picks from the feed collection are not in FreshRSS)" if outside else summary

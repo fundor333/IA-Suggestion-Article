@@ -69,6 +69,7 @@ class Doctor:
             ("appletune", self._appletune),
             ("fundor333.com", self._hugo_blog),
             ("ghost blog", self._ghost_blog),
+            ("feed collection", self._feed_collection),
             ("embedding model", self._model),
             ("telegram", self._telegram),
             ("web", self._web),
@@ -135,6 +136,14 @@ class Doctor:
         response = self.app.http.get(f"{config.base_url.rstrip('/')}/rss/")
         response.raise_for_status()
         return f"{len(parse_rss(response.content))} posts in the RSS feed"
+
+    def _feed_collection(self) -> str | None:
+        collection = self.app.feed_collection()
+        if collection is None:
+            return None
+        if not collection.path.is_file():
+            return f"{collection.path} not found: add feeds with `gazeta feeds add URL`"
+        return f"{len(collection.feeds)} feeds in {collection.path}"
 
     def _model(self) -> str | None:
         if not self.check_model:

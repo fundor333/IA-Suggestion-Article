@@ -36,10 +36,13 @@ docker compose build
 docker compose run --rm gazeta doctor
 ```
 
-Two things to know with Docker:
+Three things to know with Docker:
 
 - The environment variables of the image win over `data_dir` and `output_dir` in the config.
 - Folders you mount from the host, such as `./output`, must be writable by uid 1000.
+- `/config` is read-only, so the [feed collection](configuration.md#the-feed-collection) cannot sit next to the
+  config. Set `sources.feeds.file = "/data/feeds.toml"`, then manage it with
+  `docker compose run --rm gazeta feeds add URL`.
 
 ## Secrets
 

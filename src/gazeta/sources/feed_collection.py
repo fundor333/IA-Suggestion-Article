@@ -1,0 +1,280 @@
+"""Feeds that gazeta downloads by itself, besides FreshRSS.
+
+The collection lives in ``feeds.toml``, next to ``config.toml``, and is managed with
+``gazeta feeds add/remove/list`` (editing the file by hand is fine too). At each sync
+gazeta downloads every feed of the collection and stores its entries as candidate
+items, next to the ones coming from FreshRSS.
+
+Collected items and feeds get ids of their own (``gazeta:item/…``, ``gazeta:feed/…``),
+so they never clash with FreshRSS ids, and channels that talk to FreshRSS can skip them.
+"""
+
+from __future__ import annotations
+
+import calendar
+import hashlib
+import json
+import time
+import tomllib
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Self
+from urllib.parse import urljoin
+
+import feedparser
+import httpx
+from bs4 import BeautifulSoup
+
+from gazeta.config import ConfigFileError
+from gazeta.delivery.base import write_atomic
+from gazeta.models import Feed, Item
+from gazeta.text import canonicalize_url, domain_of, html_to_text, normalize_whitespace
+from gazeta.timeutils import from_timestamp
+
+FEED_ID_PREFIX = "gazeta:feed/"
+ITEM_ID_PREFIX = "gazeta:item/"
+_FEED_KEYS = {"url", "title", "categories", "added"}
+_FEED_TYPES = {"application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml"}
+
+HEADER = """\
+# Feeds that gazeta downloads by itself at every sync, besides FreshRSS.
+# Manage them with `gazeta feeds add URL`, `gazeta feeds remove URL` and `gazeta feeds list`,
+# or edit this file by hand: one [[feed]] table per feed, only `url` is required.
+"""
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:20]
+
+
+def is_collected_item(item_id: str) -> bool:
+    """True for items that come from the feed collection rather than from FreshRSS."""
+    return item_id.startswith(ITEM_ID_PREFIX)
+
+
+@dataclass(frozen=True, slots=True)
+class CollectedFeed:
+    """One feed of the collection."""
+
+    url: str
+    title: str = ""
+    categories: tuple[str, ...] = ()
+    added: date | None = None
+
+    @property
+    def id(self) -> str:
+        """Stable stream id, derived from the canonical feed URL."""
+        return FEED_ID_PREFIX + _digest(canonicalize_url(self.url))
+
+    @property
+    def label(self) -> str:
+        """The title, or the domain when the feed has none."""
+        return self.title or domain_of(self.url)
+
+    def as_feed(self, title: str = "") -> Feed:
+        """The feed as gazeta stores it; ``title`` (from the downloaded feed) fills a missing one."""
+        return Feed(
+            id=self.id, title=self.title or title or domain_of(self.url), url=self.url, categories=self.categories
+        )
+
+
+@dataclass(slots=True)
+class FeedCollection:
+    """The content of ``feeds.toml``."""
+
+    path: Path
+    feeds: list[CollectedFeed] = field(default_factory=list)
+
+    @classmethod
+    def load(cls, path: Path) -> Self:
+        """Read ``path``; a missing file is an empty collection."""
+        if not path.is_file():
+            return cls(path)
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            msg = f"{path}: {exc}"
+            raise ConfigFileError(msg) from exc
+        unknown = set(data) - {"feed"}
+        if unknown:
+            msg = f"{path}: unknown keys {sorted(unknown)}: only [[feed]] tables are allowed"
+            raise ConfigFileError(msg)
+        return cls(path, [_parse_entry(path, number, entry) for number, entry in enumerate(data.get("feed", []), 1)])
+
+    def find(self, ref: str) -> CollectedFeed | None:
+        """The feed whose URL (compared in canonical form) or title (case-insensitive) is ``ref``."""
+        ref = ref.strip()
+        canonical = canonicalize_url(ref if "://" in ref else f"https://{ref}")
+        for feed in self.feeds:
+            if canonicalize_url(feed.url) == canonical or (feed.title and feed.title.casefold() == ref.casefold()):
+                return feed
+        return None
+
+    def add(self, feed: CollectedFeed) -> bool:
+        """Append ``feed``; False when its URL is already in the collection."""
+        if self.find(feed.url) is not None:
+            return False
+        self.feeds.append(feed)
+        return True
+
+    def remove(self, ref: str) -> CollectedFeed | None:
+        """Remove and return the feed matching ``ref`` (see :meth:`find`)."""
+        feed = self.find(ref)
+        if feed is not None:
+            self.feeds.remove(feed)
+        return feed
+
+    def save(self) -> None:
+        """Write the collection back, atomically."""
+        write_atomic(self.path, render(self.feeds))
+
+
+def _parse_entry(path: Path, number: int, entry: Any) -> CollectedFeed:
+    where = f"{path}: feed #{number}"
+    if not isinstance(entry, dict):
+        msg = f"{where} must be a [[feed]] table"
+        raise ConfigFileError(msg)
+    unknown = set(entry) - _FEED_KEYS
+    if unknown:
+        msg = f"{where}: unknown keys {sorted(unknown)}"
+        raise ConfigFileError(msg)
+    url = entry.get("url")
+    if not isinstance(url, str) or "://" not in url:
+        msg = f"{where}: `url` must be an absolute URL"
+        raise ConfigFileError(msg)
+    categories = entry.get("categories", [])
+    if not isinstance(categories, list) or not all(isinstance(c, str) for c in categories):
+        msg = f"{where}: `categories` must be a list of strings"
+        raise ConfigFileError(msg)
+    added = entry.get("added")
+    if added is not None and (not isinstance(added, date) or isinstance(added, datetime)):
+        msg = f"{where}: `added` must be a date (YYYY-MM-DD)"
+        raise ConfigFileError(msg)
+    return CollectedFeed(
+        url=url.strip(), title=str(entry.get("title", "")).strip(), categories=tuple(categories), added=added
+    )
+
+
+def _toml_string(value: str) -> str:
+    # A JSON string is a valid TOML basic string: same quotes, same escapes.
+    return json.dumps(value, ensure_ascii=False)
+
+
+def render(feeds: Iterable[CollectedFeed]) -> str:
+    """The TOML text of a collection, with the explanatory header."""
+    blocks = []
+    for feed in feeds:
+        lines = ["[[feed]]", f"url = {_toml_string(feed.url)}"]
+        if feed.title:
+            lines.append(f"title = {_toml_string(feed.title)}")
+        if feed.categories:
+            lines.append(f"categories = [{', '.join(_toml_string(c) for c in feed.categories)}]")
+        if feed.added:
+            lines.append(f"added = {feed.added.isoformat()}")
+        blocks.append("\n".join(lines))
+    return HEADER + "".join(f"\n{block}\n" for block in blocks)
+
+
+# ---------------------------------------------------------------------------------- download
+@dataclass(slots=True)
+class FetchedFeed:
+    """A downloaded feed: its own title and its entries as items."""
+
+    title: str
+    items: list[Item]
+
+
+def _struct_to_datetime(value: time.struct_time | None) -> datetime | None:
+    return from_timestamp(calendar.timegm(value)) if value else None
+
+
+def _is_feed(parsed: Any) -> bool:
+    return bool(parsed.get("version")) and bool(parsed.entries or parsed.feed.get("title"))
+
+
+def parse_feed(content: bytes, feed: CollectedFeed, now: datetime) -> FetchedFeed:
+    """Turn an RSS or Atom document into items of ``feed``.
+
+    An entry counts as crawled when it was published, or now when it has no date or a
+    date in the future: the recommendation window then holds only the recent entries,
+    not the whole backlog of a feed just added.
+    """
+    parsed = feedparser.parse(content)
+    if not _is_feed(parsed):
+        msg = f"{feed.url} is not an RSS or Atom feed"
+        raise ValueError(msg)
+    title = normalize_whitespace(str(parsed.feed.get("title") or ""))
+    feed_title = feed.title or title or domain_of(feed.url)
+    items: list[Item] = []
+    for entry in parsed.entries:
+        link = str(entry.get("link") or "").strip()
+        if not link:
+            continue
+        link = urljoin(feed.url, link)
+        body = str(entry["content"][0].get("value") or "") if entry.get("content") else ""
+        body = body or str(entry.get("summary") or "")
+        published = _struct_to_datetime(entry.get("published_parsed") or entry.get("updated_parsed"))
+        crawled = min(published, now) if published else now
+        guid = str(entry.get("id") or link)
+        items.append(
+            Item(
+                id=ITEM_ID_PREFIX + _digest(f"{feed.id}|{guid}"),
+                feed_id=feed.id,
+                feed_title=feed_title,
+                url=link,
+                canonical_url=canonicalize_url(link),
+                title=normalize_whitespace(str(entry.get("title") or "")),
+                author=str(entry.get("author") or ""),
+                published_at=published or now,
+                crawled_at=crawled,
+                content_text=html_to_text(body),
+            )
+        )
+    return FetchedFeed(title=title, items=items)
+
+
+def fetch_feed(http: httpx.Client, feed: CollectedFeed, now: datetime) -> FetchedFeed:
+    """Download and parse one feed of the collection."""
+    response = http.get(feed.url)
+    response.raise_for_status()
+    return parse_feed(response.content, feed, now)
+
+
+def discover_feed(http: httpx.Client, url: str) -> CollectedFeed:
+    """Find the feed behind ``url``: the URL itself if it is a feed, else the one its page links to.
+
+    Raises:
+        ValueError: If neither the URL nor the feeds announced by its page are RSS or Atom.
+        httpx.HTTPError: If a download fails.
+    """
+    url = url.strip() if "://" in url else f"https://{url.strip()}"
+    response = http.get(url)
+    response.raise_for_status()
+    parsed = feedparser.parse(response.content)
+    if _is_feed(parsed):
+        return CollectedFeed(url=str(response.url), title=normalize_whitespace(str(parsed.feed.get("title") or "")))
+    soup = BeautifulSoup(response.content, "lxml")
+    for link in soup.find_all("link", href=True):
+        rel = link.get("rel") or []
+        kind = str(link.get("type") or "").split(";")[0].strip().lower()
+        if "alternate" not in rel or kind not in _FEED_TYPES:
+            continue
+        candidate = urljoin(str(response.url), str(link["href"]))
+        found = http.get(candidate)
+        if found.is_success and _is_feed(parsed := feedparser.parse(found.content)):
+            title = normalize_whitespace(str(parsed.feed.get("title") or link.get("title") or ""))
+            return CollectedFeed(url=str(found.url), title=title)
+    msg = f"no RSS or Atom feed found at {url}"
+    raise ValueError(msg)
+
+
+def with_details(feed: CollectedFeed, *, title: str | None, categories: Iterable[str], added: date) -> CollectedFeed:
+    """``feed`` with the title and categories given on the command line, and the date it was added."""
+    return replace(
+        feed,
+        title=title if title is not None else feed.title,
+        categories=tuple(c.strip() for c in categories if c.strip()),
+        added=added,
+    )
