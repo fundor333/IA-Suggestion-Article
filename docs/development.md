@@ -102,7 +102,7 @@ A version gets its own section in the changelog once it is tagged.
 ## Documentation
 
 The documentation is Markdown in `docs/`, built into a website by [Zensical](https://zensical.org/) and published
-on GitHub Pages at <https://fundor333.com/IA-Suggestion-Article/>. `zensical.toml` holds the site settings and the
+on GitHub Pages at <https://fundor333.com/gazeta/>. `zensical.toml` holds the site settings and the
 navigation: add a new page there too. Zensical sits in its own `docs` dependency group, so `make install` and the
 test CI leave it out.
 

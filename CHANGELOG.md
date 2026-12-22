@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 - Add the user and developer documentation
 - Publish the documentation with Zensical on GitHub Pages
+- Point the links at the renamed gazeta repository
 
 ### 🚀 Features
 

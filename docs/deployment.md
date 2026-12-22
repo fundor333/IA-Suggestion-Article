@@ -188,7 +188,7 @@ Start with `gazeta doctor`, then rerun the failing command with `-v` for debug l
 | `telegram` fails | Check the token and `chat_id`, and that you wrote to the bot first. |
 | `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
 
-[compose.yaml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/compose.yaml
-[deploy/gazeta.service]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/gazeta.service
-[deploy/gazeta.timer]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/gazeta.timer
-[deploy/crontab.example]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/deploy/crontab.example
+[compose.yaml]: https://github.com/fundor333/gazeta/blob/main/compose.yaml
+[deploy/gazeta.service]: https://github.com/fundor333/gazeta/blob/main/deploy/gazeta.service
+[deploy/gazeta.timer]: https://github.com/fundor333/gazeta/blob/main/deploy/gazeta.timer
+[deploy/crontab.example]: https://github.com/fundor333/gazeta/blob/main/deploy/crontab.example

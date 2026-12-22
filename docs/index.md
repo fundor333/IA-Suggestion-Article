@@ -55,7 +55,7 @@ You need:
 Install the command and write the config file:
 
 ```sh
-git clone https://github.com/fundor333/IA-Suggestion-Article.git gazeta && cd gazeta
+git clone https://github.com/fundor333/gazeta.git && cd gazeta
 uv tool install .   # puts the `gazeta` command in ~/.local/bin
 gazeta init         # writes config.toml and secrets.toml in ~/.config/gazeta/
 ```

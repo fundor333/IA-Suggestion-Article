@@ -278,5 +278,5 @@ The classifier starts once there are at least five positive and five negative ex
 similarity, feed affinity and freshness. `gazeta evaluate` needs appletune, because it checks the ranking against the
 links you saved there.
 
-[src/gazeta/data/config.example.toml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/src/gazeta/data/config.example.toml
-[src/gazeta/data/secrets.example.toml]: https://github.com/fundor333/IA-Suggestion-Article/blob/main/src/gazeta/data/secrets.example.toml
+[src/gazeta/data/config.example.toml]: https://github.com/fundor333/gazeta/blob/main/src/gazeta/data/config.example.toml
+[src/gazeta/data/secrets.example.toml]: https://github.com/fundor333/gazeta/blob/main/src/gazeta/data/secrets.example.toml
