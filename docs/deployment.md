@@ -159,7 +159,8 @@ The digest is split into as few messages as Telegram's 4096-character limit allo
   `sqlite3 gazzetta.sqlite3 ".backup gazzetta-backup.sqlite3"`, or copy it while gazzetta is not running. The `models/`
   folder can be downloaded again.
 - **Disk.** The database grows with the items of your sources, because items are never deleted, and with the vectors of
-  every model you try.
+  every model you try. `gazzetta reset --all --until D` drops the items older than a date (see
+  [`gazzetta reset`](commands.md#gazzetta-reset)).
 - **Moving.** Copy the database and the config folder (`config.toml`, `secrets.toml`, `feeds.toml`) to the new host.
 
 ## Troubleshooting

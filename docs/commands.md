@@ -148,6 +148,14 @@ The daily job runs three steps:
 Running it again on the same day sends nothing new: the picks are reused, the channels that succeeded are skipped, and
 a channel that failed is tried again.
 
+With [`delivery.catch_up_missed_days`](configuration.md#delivery) set to `true`, a run that comes after some days
+without one first picks and delivers each missed day, oldest first, then today. The missed days are the ones between
+the last day that has picks and today: none when today already has picks, or when nothing was ever picked. Each
+missed day gets its own articles, from the items that arrived in the `window_hours` before that day ended, so the
+sync must have their items: FreshRSS keeps them, and the sync fetches everything since the previous one. A missed day
+with nothing to pick is reported and skipped, and it is not a failure. Every channel receives each missed day: on
+Telegram that is one message per day.
+
 | Option | Meaning |
 |---|---|
 | `--skip-sync` | Use the data already stored. |
@@ -156,6 +164,34 @@ a channel that failed is tried again.
 
 It exits with 1 when a sync step or a channel failed, or when nothing could be picked. It exits with 2 when there is
 no source of articles, or FreshRSS is half configured, unless you pass `--skip-sync`.
+
+## `gazzetta reset`
+
+```
+gazzetta reset [--until D] [--all] [--yes]
+```
+
+Makes gazzetta forget what it did, so that the next `run` picks and delivers those days again. It asks for
+confirmation first; `--yes` skips the question.
+
+| Command | What is forgotten |
+|---|---|
+| `gazzetta reset` | the picks and the delivery log of every day |
+| `gazzetta reset --until D` | the picks and the delivery log of every day up to `D` included |
+| `gazzetta reset --all` | everything in the database, as on a new install: items, feeds, likes and dislikes, embedding cache and sync state |
+| `gazzetta reset --all --until D` | the picks and deliveries up to `D`, the items crawled up to the end of `D` (except those picked on a later day) and the likes and dislikes given until then |
+
+Without `--all` the history of items and your feedback stay, so the model is unchanged. With `--all` the items that
+FreshRSS has already purged are gone for good: back up the database first (see
+[Upgrades, backups and disk](deployment.md#upgrades-backups-and-disk)), and run `gazzetta sync --backfill-days 90` afterwards to fill it again. The saved links,
+blog posts, stars and the dislike label are copies of other sources: the next sync brings them back, so remove them
+at the source.
+
+When the FreshRSS label channel is on, the label is removed from the forgotten picks that may still carry it, since
+no later delivery would clean them up. If FreshRSS cannot be reached, the reset still happens, and it exits with 1.
+
+Files already written are left alone: the Markdown archive and the day pages of forgotten days stay in `output_dir`
+until you delete them, and the next web delivery rewrites `index.html` and `feed.xml` without them.
 
 ## `gazzetta feedback`
 

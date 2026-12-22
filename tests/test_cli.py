@@ -144,6 +144,40 @@ def test_run_without_sync(populated: Path) -> None:
     assert "reused" in second.output
 
 
+def test_run_catches_up_missed_days(populated: Path) -> None:
+    with populated.open("a", encoding="utf-8") as config:
+        config.write("[delivery]\ncatch_up_missed_days = true\n")
+    today = local_today(get_zone("Europe/Rome"))
+    before = (today - timedelta(days=2)).isoformat()
+    assert invoke("--config", str(populated), "recommend", "--date", before, "-n", "3").exit_code == 0
+    result = invoke("--config", str(populated), "run", "--skip-sync", "-n", "3")
+    assert result.exit_code == 0, result.output
+    assert f"for {today - timedelta(days=1)} (missed day)" in result.output
+    assert f"3 articles picked for {today}" in result.output
+
+
+def test_reset_command(populated: Path) -> None:
+    assert invoke("--config", str(populated), "-q", "run", "--skip-sync", "-n", "3").exit_code == 0
+    declined = runner.invoke(app, ["--config", str(populated), "reset"], input="n\n")
+    assert declined.exit_code == EXIT_PARTIAL
+    assert "Nothing changed" in declined.output
+
+    result = runner.invoke(app, ["--config", str(populated), "reset", "--until", "2020-01-01"], input="y\n")
+    assert result.exit_code == 0, result.output
+    assert "up to 2020-01-01 included" in result.output
+    assert "reused" in invoke("--config", str(populated), "run", "--skip-sync", "-n", "3").output  # still there
+
+    assert invoke("--config", str(populated), "reset", "--yes").exit_code == 0
+    assert "3 articles picked" in invoke("--config", str(populated), "run", "--skip-sync", "-n", "3").output
+
+    wiped = invoke("--config", str(populated), "reset", "--all", "-y")
+    assert wiped.exit_code == 0
+    assert "sync --backfill-days" in wiped.output
+    settings = load_settings(populated)
+    with Storage(settings.db_path) as storage:
+        assert storage.item_stats()[0] == 0
+
+
 def test_feedback_commands(populated: Path) -> None:
     settings = load_settings(populated)
     with Storage(settings.db_path) as storage:

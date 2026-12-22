@@ -282,3 +282,98 @@ def test_run_reports_failures(tmp_path: Path, http: httpx.Client) -> None:
     assert report.picks == []
     assert report.sync is not None
     assert report.sync.errors
+
+
+def test_run_catches_up_the_missed_days(tmp_path: Path, http: httpx.Client) -> None:
+    settings = build_settings(tmp_path, delivery={"catch_up_missed_days": True})
+    with open_app(settings, http, FakeFreshRSS([], [])) as gazzetta:
+        populate_history(gazzetta.storage)
+        first = gazzetta.run(skip_sync=True, count=3, now=NOW - timedelta(days=3))
+        assert first.missed == []  # nothing was ever picked before: no catch-up
+        assert gazzetta.missed_days(TODAY) == [TODAY - timedelta(days=2), TODAY - timedelta(days=1)]
+
+        report = gazzetta.run(skip_sync=True, count=3, now=NOW)
+        assert [missed.day for missed in report.missed] == [TODAY - timedelta(days=2), TODAY - timedelta(days=1)]
+        assert all(missed.picks for missed in report.missed)
+        assert all([r.status for r in missed.delivery.results] == ["ok"] for missed in report.missed)
+        assert not report.failed
+        assert gazzetta.storage.pick_days(limit=4) == [TODAY - timedelta(days=n) for n in range(4)]
+        picked = [p.item.id for day in range(4) for p in gazzetta.storage.picks_for_day(TODAY - timedelta(days=day))]
+        assert len(picked) == len(set(picked))  # every day gets its own articles
+        archive = settings.resolved_output_dir / "archive"
+        assert (archive / f"{(TODAY - timedelta(days=1)).isoformat()}.md").exists()
+        assert gazzetta.missed_days(TODAY) == []
+
+
+def test_run_skips_missed_days_by_default(settings: Settings, http: httpx.Client) -> None:
+    with open_app(settings, http, FakeFreshRSS([], [])) as gazzetta:
+        populate_history(gazzetta.storage)
+        gazzetta.run(skip_sync=True, count=3, now=NOW - timedelta(days=3))
+        report = gazzetta.run(skip_sync=True, count=3, now=NOW)
+    assert report.missed == []
+    assert report.picks
+
+
+def test_reset_forgets_the_picks(tmp_path: Path, http: httpx.Client) -> None:
+    settings = build_settings(tmp_path, delivery={"freshrss_label": {"enabled": True}})
+    fake = FakeFreshRSS([], [])
+    with open_app(settings, http, fake) as gazzetta:
+        populate_history(gazzetta.storage)
+        yesterday = TODAY - timedelta(days=1)
+        old = gazzetta.run(skip_sync=True, count=3, now=NOW - timedelta(days=1))
+        new = gazzetta.run(skip_sync=True, count=3, now=NOW)
+        items = gazzetta.storage.item_stats()[0]
+        fake.tags.clear()
+
+        report = gazzetta.reset(until=yesterday, now=NOW)
+        assert report.counts["picks"] == 3
+        assert report.counts["deliveries"] == 2  # markdown and freshrss_label
+        assert report.counts["labels_removed"] == 3
+        assert fake.tags == [(sorted(p.item.id for p in old.picks), None, "user/-/label/Gazzetta")]
+        assert gazzetta.storage.pick_days() == [TODAY]
+        assert gazzetta.storage.item_stats()[0] == items  # the history stays
+
+        again = gazzetta.run(skip_sync=True, count=3, now=NOW)
+        assert not again.recomputed
+        assert [p.item.id for p in again.picks] == [p.item.id for p in new.picks]
+
+        everything = gazzetta.reset(now=NOW)
+        assert everything.counts["picks"] == 3
+        assert gazzetta.storage.pick_days() == []
+        redone = gazzetta.run(skip_sync=True, count=3, now=NOW)
+        assert redone.recomputed
+        assert [r.status for r in redone.delivery.results] == ["ok", "ok"]
+
+
+def test_reset_everything(settings: Settings, http: httpx.Client) -> None:
+    with open_app(settings, http) as gazzetta:
+        populate_history(gazzetta.storage)
+        gazzetta.run(skip_sync=True, count=3, now=NOW - timedelta(days=2))
+        gazzetta.run(skip_sync=True, count=3, now=NOW)
+        record_like = make_example("Liked", "python", source=ExampleSource.LIKE, created=NOW - timedelta(days=5))
+        gazzetta.storage.upsert_examples([record_like])
+        before = gazzetta.storage.item_stats()[0]
+
+        partial = gazzetta.reset(until=TODAY - timedelta(days=2), everything=True, now=NOW)
+        assert partial.counts["picks"] == 3
+        assert partial.counts["feedback"] == 1
+        assert 0 < partial.counts["items"] < before
+        assert gazzetta.storage.pick_days() == [TODAY]
+        assert len(gazzetta.storage.picks_for_day(TODAY)) == 3  # their items are kept
+
+        total = gazzetta.reset(everything=True, now=NOW)
+        assert total.counts["items"] > 0
+        assert gazzetta.storage.item_stats()[0] == 0
+        assert gazzetta.storage.examples() == []
+        assert gazzetta.storage.count_vectors() == {}
+
+
+def test_reset_reports_label_failures(tmp_path: Path, http: httpx.Client) -> None:
+    settings = build_settings(tmp_path, delivery={"freshrss_label": {"enabled": True}})
+    with open_app(settings, http, FakeFreshRSS([], [])) as gazzetta:
+        populate_history(gazzetta.storage)
+        gazzetta.run(skip_sync=True, count=3, now=NOW)
+    with open_app(settings, http) as gazzetta:  # FreshRSS not configured: the label cannot be removed
+        report = gazzetta.reset(now=NOW)
+        assert report.errors
+        assert report.counts["picks"] == 3  # the picks are forgotten anyway

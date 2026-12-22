@@ -387,6 +387,12 @@ def run(
         report = gazzetta.run(skip_sync=skip_sync, force=force, count=count)
     if report.sync is not None:
         _print_sync(report.sync)
+    for missed in report.missed:
+        if missed.picks:
+            console.print(f"{len(missed.picks)} articles picked for {missed.day} (missed day)", highlight=False)
+            _print_delivery(missed.delivery)
+        else:
+            err_console.print(f"Nothing to pick for {missed.day} (missed day).", highlight=False)
     if report.picks:
         state = "picked" if report.recomputed else "already picked (reused)"
         console.print(f"{len(report.picks)} articles {state} for {report.day}", highlight=False)
@@ -394,6 +400,51 @@ def run(
     else:
         err_console.print("No picks today: nothing delivered.")
     if report.failed:
+        raise typer.Exit(EXIT_PARTIAL)
+
+
+@app.command()
+def reset(
+    ctx: typer.Context,
+    until: Annotated[
+        datetime | None,
+        typer.Option("--until", "-u", formats=["%Y-%m-%d"], help="Only up to this day included (default: every day)."),
+    ] = None,
+    everything: Annotated[
+        bool,
+        typer.Option(
+            "--all",
+            help="Also forget the items, likes and dislikes; without --until, empty the whole database.",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")] = False,
+) -> None:
+    """Forget the picks and deliveries (or, with --all, everything stored), so the days can be done again."""
+    day = until.date() if until is not None else None
+    span = f"up to {day} included" if day is not None else "of every day"
+    if not everything:
+        what = f"the picks and deliveries {span}"
+    elif day is None:
+        what = "everything in the database: items, feeds, likes and dislikes, embeddings and sync state"
+    else:
+        what = f"the picks and deliveries {span}, the items crawled until then and the likes and dislikes given"
+    settings = _settings(ctx)
+    if not yes and not typer.confirm(f"Forget {what} in {settings.db_path}?", err=True):
+        err_console.print("Nothing changed.")
+        raise typer.Exit(EXIT_PARTIAL)
+    with _gazzetta(ctx) as gazzetta:
+        report = gazzetta.reset(until=day, everything=everything)
+    table = Table(title="Reset")
+    table.add_column("What")
+    table.add_column("Removed", justify="right")
+    for name, count in report.counts.items():
+        table.add_row(name, str(count))
+    console.print(table)
+    if everything and day is None:
+        console.print("Run `gazzetta sync --backfill-days 90` to fill the database again.")
+    for error in report.errors:
+        err_console.print(f"[red]error[/] {error}", highlight=False)
+    if report.errors:
         raise typer.Exit(EXIT_PARTIAL)
 
 

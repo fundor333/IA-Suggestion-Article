@@ -103,6 +103,8 @@ MIGRATIONS: tuple[str, ...] = (
     """,
 )
 
+_TABLES = ("picks", "deliveries", "items", "feeds", "examples", "embeddings", "state")
+
 # SQLite accepts at least 999 bound parameters per statement on every build.
 _MAX_PARAMS = 900
 
@@ -557,6 +559,52 @@ class Storage:
                 """,
                 (day.isoformat(), channel, status, detail, to_iso(now or utcnow())),
             )
+
+    # ------------------------------------------------------------------ reset
+    def delete_picks(self, until: date | None = None) -> int:
+        """Forget the picks of every day up to ``until`` included (every day when ``None``)."""
+        return self._delete_by_day("picks", until)
+
+    def delete_deliveries(self, until: date | None = None) -> int:
+        """Forget the delivery log of every day up to ``until`` included (every day when ``None``)."""
+        return self._delete_by_day("deliveries", until)
+
+    def _delete_by_day(self, table: str, until: date | None) -> int:
+        where, params = ("WHERE day <= ?", (until.isoformat(),)) if until is not None else ("", ())
+        with self._conn:
+            cursor = self._conn.execute(f"DELETE FROM {table} {where}", params)  # noqa: S608 - fixed names
+        return cursor.rowcount
+
+    def delete_items(self, crawled_before: datetime) -> int:
+        """Forget the items crawled before ``crawled_before``, except those still referenced by a pick."""
+        with self._conn:
+            cursor = self._conn.execute(
+                "DELETE FROM items WHERE crawled_at < ? AND id NOT IN (SELECT item_id FROM picks)",
+                (to_iso(crawled_before),),
+            )
+        return cursor.rowcount
+
+    def delete_examples(self, sources: Iterable[ExampleSource], before: datetime) -> int:
+        """Forget the examples of ``sources`` given before ``before``."""
+        wanted = [source.value for source in sources]
+        if not wanted:
+            return 0
+        placeholders = ",".join("?" * len(wanted))
+        with self._conn:
+            cursor = self._conn.execute(
+                f"DELETE FROM examples WHERE created_at < ? AND source IN ({placeholders})",  # noqa: S608
+                (to_iso(before), *wanted),
+            )
+        return cursor.rowcount
+
+    def clear(self) -> dict[str, int]:
+        """Empty every table, as on a new install. Returns the rows removed per table."""
+        removed: dict[str, int] = {}
+        with self._conn:
+            for table in _TABLES:
+                removed[table] = self._conn.execute(f"DELETE FROM {table}").rowcount  # noqa: S608 - fixed names
+        self._conn.execute("VACUUM")
+        return removed
 
     # ------------------------------------------------------------------ state
     def get_state(self, key: str) -> str | None:

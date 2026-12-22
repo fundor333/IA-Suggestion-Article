@@ -17,7 +17,7 @@ import httpx
 
 from gazzetta.config import ConfigurationError, Settings
 from gazzetta.delivery.base import Deliverer, DeliveryReport, Digest, deliver_all
-from gazzetta.delivery.freshrss_label import FreshRSSLabelDeliverer
+from gazzetta.delivery.freshrss_label import CLEANUP_WINDOW_DAYS, FreshRSSLabelDeliverer
 from gazzetta.delivery.markdown import MarkdownDeliverer
 from gazzetta.delivery.telegram import TelegramDeliverer
 from gazzetta.delivery.web import WebDeliverer
@@ -38,7 +38,7 @@ from gazzetta.ranking.selection import (
 )
 from gazzetta.sources.appletune import EMPTY_BLOGROLL, Blogroll, fetch_blogroll, fetch_saved_links
 from gazzetta.sources.extractor import ArticleExtractor
-from gazzetta.sources.feed_collection import FeedCollection, fetch_feed
+from gazzetta.sources.feed_collection import FeedCollection, fetch_feed, is_collected_item
 from gazzetta.sources.freshrss import (
     READING_LIST,
     STARRED,
@@ -91,6 +91,15 @@ class Recommendation:
 
 
 @dataclass(slots=True)
+class MissedDay:
+    """A day the daily job did not run, picked and delivered afterwards."""
+
+    day: date
+    picks: list[Pick]
+    delivery: DeliveryReport
+
+
+@dataclass(slots=True)
 class RunReport:
     """Outcome of the daily ``run``: sync, recommend, deliver."""
 
@@ -100,11 +109,31 @@ class RunReport:
     """False when the picks already stored for the day were reused."""
     delivery: DeliveryReport
     sync: SyncReport | None = None
+    missed: list[MissedDay] = field(default_factory=list)
+    """Days caught up before today, oldest first (only with ``delivery.catch_up_missed_days``)."""
 
     @property
     def failed(self) -> bool:
-        """True when a source or a channel failed, or nothing could be picked."""
-        return bool(self.sync and self.sync.errors) or self.delivery.failed or not self.picks
+        """True when a source or a channel failed, or nothing could be picked today.
+
+        A missed day with nothing to pick is not a failure: there may be no items left for it.
+        """
+        return (
+            bool(self.sync and self.sync.errors)
+            or self.delivery.failed
+            or any(missed.delivery.failed for missed in self.missed)
+            or not self.picks
+        )
+
+
+@dataclass(slots=True)
+class ResetReport:
+    """What a reset removed and what went wrong."""
+
+    until: date | None
+    everything: bool
+    counts: dict[str, int] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
 
 
 class Gazzetta:
@@ -531,7 +560,63 @@ class Gazzetta:
             return DeliveryReport(day=digest.day)
         return deliver_all(digest, self.deliverers(), self.storage, only=channels, force=force)
 
+    # ------------------------------------------------------------------ reset
+    def reset(
+        self, *, until: date | None = None, everything: bool = False, now: datetime | None = None
+    ) -> ResetReport:
+        """Forget what gazzetta did up to ``until`` included, or since the beginning when ``until`` is None.
+
+        By default only the picks and the delivery log go, so the days can be picked and delivered
+        again; the label is removed in FreshRSS from the picks that may still carry it. With
+        ``everything`` the database is emptied as on a new install when ``until`` is None; with a
+        date, the items crawled up to the end of that day and the likes and dislikes given until
+        then go too.
+        """
+        now = now or utcnow()
+        report = ResetReport(until=until, everything=everything)
+        self._remove_labels(until, report, now=now)
+        if everything and until is None:
+            report.counts = self.storage.clear()
+            return report
+        report.counts["picks"] = self.storage.delete_picks(until)
+        report.counts["deliveries"] = self.storage.delete_deliveries(until)
+        # Derived from the picks: the next sync computes them again from the ones left.
+        report.counts["ignored_picks"] = self.storage.replace_examples(ExampleSource.IGNORED_PICK, [])
+        if everything and until is not None:
+            end = day_bounds(until, self.zone)[1]
+            report.counts["items"] = self.storage.delete_items(end)
+            report.counts["feedback"] = self.storage.delete_examples((ExampleSource.LIKE, ExampleSource.DISLIKE), end)
+        return report
+
+    def _remove_labels(self, until: date | None, report: ResetReport, *, now: datetime) -> None:
+        """Take the FreshRSS label off the picks about to be forgotten, which no later run would clean up."""
+        config = self.settings.delivery.freshrss_label
+        if not config.enabled:
+            return
+        last = until or local_today(self.zone, now)
+        first = last - timedelta(days=config.retention_days + CLEANUP_WINDOW_DAYS)
+        ids = sorted({p.item.id for p in self.storage.picks_between(first, last) if not is_collected_item(p.item.id)})
+        if not ids:
+            return
+        try:
+            self.freshrss().edit_tag(ids, remove=label_stream(config.label))
+        except SOURCE_ERRORS as exc:
+            logger.warning("Could not remove the FreshRSS label from the forgotten picks: %s", exc)
+            report.errors.append(f"freshrss label: {exc}")
+            return
+        report.counts["labels_removed"] = len(ids)
+
     # ------------------------------------------------------------------ daily run
+    def missed_days(self, today: date) -> list[date]:
+        """Days without picks between the last day that has some and ``today``, oldest first.
+
+        None when today already has picks or when nothing was ever picked.
+        """
+        last = self.storage.pick_days(until=today, limit=1)
+        if not last or last[0] >= today:
+            return []
+        return [last[0] + timedelta(days=offset) for offset in range(1, (today - last[0]).days)]
+
     def run(
         self,
         *,
@@ -543,14 +628,28 @@ class Gazzetta:
         """Sync, recommend and deliver today's picks.
 
         Picks already stored for today are reused (unless ``force``), so running twice never
-        delivers a different selection from the one already sent.
+        delivers a different selection from the one already sent. With
+        ``delivery.catch_up_missed_days``, the days since the last run get their own picks and
+        deliveries first, oldest first.
         """
         now = now or utcnow()
         sync_report = None if skip_sync else self.sync(now=now)
         day = local_today(self.zone, now)
+        missed = self._catch_up(day, count=count, now=now) if self.settings.delivery.catch_up_missed_days else []
         picks = self.storage.picks_for_day(day)
         recomputed = force or not picks
         if recomputed:
             picks = self.recommend(day=day, count=count, now=now).picks
         delivery = self.deliver(day=day, force=force, now=now) if picks else DeliveryReport(day=day)
-        return RunReport(day=day, picks=picks, recomputed=recomputed, delivery=delivery, sync=sync_report)
+        return RunReport(
+            day=day, picks=picks, recomputed=recomputed, delivery=delivery, sync=sync_report, missed=missed
+        )
+
+    def _catch_up(self, today: date, *, count: int | None, now: datetime) -> list[MissedDay]:
+        """Pick and deliver every missed day before ``today``."""
+        caught_up: list[MissedDay] = []
+        for day in self.missed_days(today):
+            picks = self.recommend(day=day, count=count, now=now).picks
+            delivery = self.deliver(day=day, now=now) if picks else DeliveryReport(day=day)
+            caught_up.append(MissedDay(day=day, picks=picks, delivery=delivery))
+        return caught_up

@@ -139,7 +139,8 @@ and checks them on the last third. It prints a `[ranking.weights]` block to past
 ## Daily run
 
 `gazzetta run` syncs, recommends and delivers. It can run any number of times a day: the picks are chosen
-once, and each channel receives them once. `--force` picks and delivers again.
+once, and each channel receives them once. `--force` picks and delivers again. With
+`delivery.catch_up_missed_days = true`, a run after some days off also picks and delivers each missed day.
 
 - **systemd (user timer)**: [`deploy/gazzetta.service`](deploy/gazzetta.service) and
   [`deploy/gazzetta.timer`](deploy/gazzetta.timer); instructions inside.
@@ -200,6 +201,7 @@ weak negative examples.
 | `gazzetta recommend [--date D] [--count N] [--dry-run] [--scores]` | choose (and store) the day's picks |
 | `gazzetta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
 | `gazzetta run [--skip-sync] [--force] [--count N]` | the daily job |
+| `gazzetta reset [--until D] [--all] [--yes]` | forget the picks and deliveries, or with `--all` everything stored |
 | `gazzetta feedback like/dislike URL` | explicit feedback |
 | `gazzetta feeds add/remove/list/import` | manage the feed collection, `feeds.toml`; import an OPML file |
 | `gazzetta evaluate [--days N] [--until D] [--k N] [--horizon N] [--model M] [--tune]` | leak-free backtest on your history |

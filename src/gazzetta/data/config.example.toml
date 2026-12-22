@@ -129,6 +129,11 @@ boost = 1.0
 # "indieweb" = 0.2
 # "crypto" = -0.3
 
+[delivery]
+# When `gazzetta run` was skipped for some days (computer off, job not scheduled), pick and deliver each
+# missed day too, oldest first, before today. Only days after the last one with picks count as missed.
+catch_up_missed_days = false
+
 [delivery.markdown]
 enabled = true
 

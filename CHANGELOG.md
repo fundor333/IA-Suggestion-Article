@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 - Import an OPML file into the feed collection
 - Run on the feed collection alone, without FreshRSS
 - Check in doctor that the bot can post in the Telegram chat
+- Add a reset command and catch up the days the daily run missed
 
 ### 🧰 Improvements
 

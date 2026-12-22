@@ -128,3 +128,40 @@ def test_deliveries_and_state(storage: Storage) -> None:
     storage.set_state("x", "1")
     storage.set_state("x", "2")
     assert storage.get_state("x") == "2"
+
+
+def test_reset_by_day_and_clear(
+    storage: Storage, make_item: Callable[..., Item], make_example: Callable[..., Example]
+) -> None:
+    old = make_item("Old", crawled=NOW - timedelta(days=5))
+    kept = make_item("Picked later", crawled=NOW - timedelta(days=5))
+    recent = make_item("Recent", crawled=NOW - timedelta(hours=1))
+    storage.upsert_items([old, kept, recent], NOW)
+    first, second = date(2026, 12, 18), date(2026, 12, 20)
+    storage.save_picks(first, [Pick(day=first, rank=1, item=old, score=1.0)], NOW)
+    storage.save_picks(second, [Pick(day=second, rank=1, item=kept, score=1.0)], NOW)
+    storage.record_delivery(first, "markdown", "ok")
+    storage.record_delivery(second, "markdown", "ok")
+    like = make_example("Liked", "text", source=ExampleSource.LIKE, created=NOW - timedelta(days=4))
+    saved = make_example("Saved", "text", created=NOW - timedelta(days=4))
+    storage.upsert_examples([like, saved])
+
+    assert storage.delete_picks(first) == 1
+    assert storage.delete_deliveries(first) == 1
+    assert storage.pick_days() == [second]
+    assert storage.delivery_status(second, "markdown") == "ok"
+
+    assert storage.delete_items(NOW - timedelta(days=1)) == 1  # the item picked on the 20th stays
+    assert set(storage.get_items([old.id, kept.id, recent.id])) == {kept.id, recent.id}
+    assert storage.delete_examples([ExampleSource.LIKE, ExampleSource.DISLIKE], NOW) == 1
+    assert storage.delete_examples([], NOW) == 0
+    assert [e.source for e in storage.examples()] == [ExampleSource.LINKSAVED]
+
+    storage.set_state("key", "value")
+    removed = storage.clear()
+    assert removed["picks"] == 1
+    assert removed["items"] == 2
+    assert storage.item_stats()[0] == 0
+    assert storage.examples() == []
+    assert storage.get_state("key") is None
+    assert storage.delete_picks() == 0

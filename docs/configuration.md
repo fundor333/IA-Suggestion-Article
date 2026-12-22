@@ -284,6 +284,12 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 "crypto" = -0.3
 ```
 
+### `[delivery]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `catch_up_missed_days` | `false` | When `gazzetta run` was skipped for some days, pick and deliver each missed day too, oldest first, before today. See [`gazzetta run`](commands.md#gazzetta-run). |
+
 ### `[delivery.markdown]`
 
 | Key | Default | Meaning |

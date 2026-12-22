@@ -17,7 +17,7 @@ from gazzetta.sources.freshrss import FreshRSSClient, label_stream
 from gazzetta.storage import Storage
 
 # How far back to look for old picks that may still carry the label.
-_CLEANUP_WINDOW_DAYS = 60
+CLEANUP_WINDOW_DAYS = 60
 
 
 class FreshRSSLabelDeliverer:
@@ -46,7 +46,7 @@ class FreshRSSLabelDeliverer:
         cutoff = digest.day - timedelta(days=self._settings.retention_days)
         expired = {
             pick.item.id
-            for pick in self._storage.picks_between(cutoff - timedelta(days=_CLEANUP_WINDOW_DAYS), cutoff)
+            for pick in self._storage.picks_between(cutoff - timedelta(days=CLEANUP_WINDOW_DAYS), cutoff)
             if not is_collected_item(pick.item.id)
         } - set(current)
         client.edit_tag(sorted(expired), remove=label)

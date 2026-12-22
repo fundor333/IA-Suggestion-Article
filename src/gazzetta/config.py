@@ -220,6 +220,8 @@ class TelegramDeliverySettings(_Section):
 class DeliverySettings(_Section):
     """All delivery channels."""
 
+    catch_up_missed_days: bool = False
+    """Make ``run`` pick and deliver every day missed since the last run, before today."""
     markdown: MarkdownDeliverySettings = Field(default_factory=MarkdownDeliverySettings)
     web: WebDeliverySettings = Field(default_factory=WebDeliverySettings)
     freshrss_label: FreshRSSLabelDeliverySettings = Field(default_factory=FreshRSSLabelDeliverySettings)
