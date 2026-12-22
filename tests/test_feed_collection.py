@@ -18,6 +18,7 @@ from gazeta.sources.feed_collection import (
     discover_feed,
     is_collected_item,
     parse_feed,
+    parse_opml,
     render,
 )
 
@@ -227,3 +228,94 @@ def test_init_writes_an_empty_collection(tmp_path: Path) -> None:
     feeds = target.with_name("feeds.toml")
     assert feeds.read_text(encoding="utf-8") == HEADER
     assert FeedCollection.load(feeds).feeds == []
+
+
+# ---------------------------------------------------------------------------- OPML
+OPML = """<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Subscriptions</title></head>
+  <body>
+    <outline text="Tech" title="Tech">
+      <outline type="rss" text="Small Blog" xmlUrl="https://small.test/feed.xml" htmlUrl="https://small.test/"/>
+      <outline text="Python">
+        <outline title="Py Weekly" text="ignored" xmlUrl="https://py.test/rss" category="/Newsletters,Weekly"/>
+      </outline>
+    </outline>
+    <outline type="rss" text="Top level" xmlUrl="https://top.test/atom"/>
+    <outline type="rss" text="Duplicate" xmlUrl="http://www.small.test/feed.xml/"/>
+    <outline text="Not a feed, no children"/>
+    <outline type="rss" text="Relative" xmlUrl="/feed"/>
+  </body>
+</opml>
+"""
+
+
+def test_parse_opml() -> None:
+    feeds = parse_opml(OPML.encode())
+    assert [(f.url, f.title, f.categories) for f in feeds] == [
+        ("https://small.test/feed.xml", "Small Blog", ("Tech",)),
+        ("https://py.test/rss", "Py Weekly", ("Tech", "Python", "Newsletters", "Weekly")),
+        ("https://top.test/atom", "Top level", ()),
+    ]
+
+
+def test_parse_opml_rejects_other_documents(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="not a valid OPML"):
+        parse_opml(b"<opml><body>")
+    with pytest.raises(ValueError, match="root element is <rss>"):
+        parse_opml(RSS.encode())
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP-SECRET", encoding="utf-8")
+    hostile = f"""<?xml version="1.0"?>
+<!DOCTYPE opml [<!ENTITY leak SYSTEM "file://{secret}">]>
+<opml><body><outline text="&leak;" xmlUrl="https://x.test/feed"/></body></opml>"""
+    with pytest.raises(ValueError, match="external entity"):  # refused, never resolved
+        parse_opml(hostile.encode())
+
+
+def test_feeds_import(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text(f'data_dir = "{tmp_path / "data"}"\n', encoding="utf-8")
+    opml = tmp_path / "subscriptions.opml"
+    opml.write_text(OPML, encoding="utf-8")
+    base = ("--config", str(config), "feeds")
+    assert invoke(*base, "add", "https://top.test/atom", "--no-check", "-t", "Mine").exit_code == 0
+
+    result = invoke(*base, "import", str(opml), "-c", "Imported")
+    assert result.exit_code == 0, result.output
+    assert "Imported 2 feeds" in result.output
+    assert "1 already there" in result.output
+    feeds = FeedCollection.load(tmp_path / "feeds.toml").feeds
+    assert [(f.title, f.categories) for f in feeds] == [
+        ("Mine", ()),  # already there: left as it was
+        ("Small Blog", ("Tech", "Imported")),
+        ("Py Weekly", ("Tech", "Python", "Newsletters", "Weekly", "Imported")),
+    ]
+    assert "Imported 0 feeds" in invoke(*base, "import", str(opml)).output
+
+    assert invoke(*base, "import", str(tmp_path / "missing.opml")).exit_code == EXIT_PARTIAL
+    empty = tmp_path / "empty.opml"
+    empty.write_text("<opml><body/></opml>", encoding="utf-8")
+    assert "No feeds found" in invoke(*base, "import", str(empty)).output
+
+
+def test_feeds_import_with_check(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text(f'data_dir = "{tmp_path / "data"}"\n', encoding="utf-8")
+    opml = tmp_path / "subscriptions.opml"
+    opml.write_text(
+        '<opml><body><outline xmlUrl="https://small.test/feed.xml"/>'
+        '<outline text="Gone" xmlUrl="https://gone.test/rss"/></body></opml>',
+        encoding="utf-8",
+    )
+    with respx.mock() as router:
+        router.get("https://small.test/feed.xml").respond(text=RSS)
+        router.get("https://gone.test/rss").respond(410)
+        result = invoke("--config", str(config), "feeds", "import", str(opml), "--check")
+    assert result.exit_code == EXIT_PARTIAL
+    output = " ".join(result.output.split())  # rich wraps long lines
+    assert "Imported 1 feeds" in output
+    assert "1 unreadable" in output
+    assert "gone.test" in output
+    feeds = FeedCollection.load(tmp_path / "feeds.toml").feeds
+    assert [(f.url, f.title) for f in feeds] == [("https://small.test/feed.xml", "Small Blog")]  # title from the feed

@@ -9,7 +9,7 @@ import os
 import shutil
 from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from importlib import resources
@@ -44,7 +44,15 @@ from gazeta.insights import interest_clusters, top_feeds
 from gazeta.models import Pick, Polarity
 from gazeta.pipeline import Gazeta, SyncReport
 from gazeta.ranking.scoring import Candidate
-from gazeta.sources.feed_collection import HEADER, CollectedFeed, FeedCollection, discover_feed, with_details
+from gazeta.sources.feed_collection import (
+    HEADER,
+    CollectedFeed,
+    FeedCollection,
+    discover_feed,
+    fetch_feed,
+    parse_opml,
+    with_details,
+)
 from gazeta.timeutils import get_zone, local_today, utcnow
 
 EXIT_PARTIAL = 1
@@ -600,6 +608,60 @@ def feeds_add(
         return
     collection.save()
     console.print(f"Added {feed.label} ({feed.url}) to {collection.path}", highlight=False)
+
+
+@feeds_app.command("import")
+def feeds_import(
+    ctx: typer.Context,
+    opml: Annotated[
+        Path, typer.Argument(help="OPML file, e.g. exported from FreshRSS or another reader.", dir_okay=False)
+    ],
+    category: Annotated[
+        list[str] | None, typer.Option("--category", "-c", help="Category added to every feed (repeatable).")
+    ] = None,
+    check: Annotated[
+        bool, typer.Option("--check", help="Download every feed first and leave out the ones that cannot be read.")
+    ] = False,
+) -> None:
+    """Add the feeds of an OPML file to the collection; feeds already there are skipped."""
+    collection = _collection(ctx)
+    settings = _settings(ctx)
+    try:
+        feeds = parse_opml(opml.read_bytes())
+    except (OSError, ValueError) as exc:
+        err_console.print(f"[bold red]Cannot import {opml}:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_PARTIAL) from None
+    if not feeds:
+        err_console.print(f"No feeds found in {opml}", highlight=False)
+        raise typer.Exit(EXIT_PARTIAL)
+    unreadable: list[str] = []
+    if check:
+        kept: list[CollectedFeed] = []
+        with make_http_client(user_agent=settings.user_agent, timeout=settings.http_timeout) as http:
+            for feed in feeds:
+                try:
+                    fetched = fetch_feed(http, feed, utcnow())
+                except (httpx.HTTPError, ValueError) as exc:
+                    unreadable.append(f"{feed.url}: {exc}")
+                    continue
+                kept.append(feed if feed.title else replace(feed, title=fetched.title))
+        feeds = kept
+    today = local_today(get_zone(settings.timezone))
+    extra = category or []
+    added = collection.add_many(
+        with_details(feed, title=None, categories=[*feed.categories, *extra], added=today) for feed in feeds
+    )
+    if added:
+        collection.save()
+    already = len(feeds) - len(added)
+    console.print(
+        f"Imported {len(added)} feeds into {collection.path} ({already} already there, {len(unreadable)} unreadable)",
+        highlight=False,
+    )
+    for problem in unreadable:
+        err_console.print(f"[yellow]skipped[/] {problem}", highlight=False)
+    if unreadable:
+        raise typer.Exit(EXIT_PARTIAL)
 
 
 @feeds_app.command("remove")

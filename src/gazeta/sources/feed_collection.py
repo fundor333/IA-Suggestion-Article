@@ -1,7 +1,7 @@
 """Feeds that gazeta downloads by itself, besides FreshRSS.
 
 The collection lives in ``feeds.toml``, next to ``config.toml``, and is managed with
-``gazeta feeds add/remove/list`` (editing the file by hand is fine too). At each sync
+``gazeta feeds add/remove/list/import`` (editing the file by hand is fine too). At each sync
 gazeta downloads every feed of the collection and stores its entries as candidate
 items, next to the ones coming from FreshRSS.
 
@@ -26,6 +26,7 @@ from urllib.parse import urljoin
 import feedparser
 import httpx
 from bs4 import BeautifulSoup
+from lxml import etree  # ty: ignore[missing-module-member]  # compiled module, no stubs
 
 from gazeta.config import ConfigFileError
 from gazeta.delivery.base import write_atomic
@@ -119,6 +120,10 @@ class FeedCollection:
         self.feeds.append(feed)
         return True
 
+    def add_many(self, feeds: Iterable[CollectedFeed]) -> list[CollectedFeed]:
+        """Append the feeds that are not there yet; return the ones added."""
+        return [feed for feed in feeds if self.add(feed)]
+
     def remove(self, ref: str) -> CollectedFeed | None:
         """Remove and return the feed matching ``ref`` (see :meth:`find`)."""
         feed = self.find(ref)
@@ -175,6 +180,48 @@ def render(feeds: Iterable[CollectedFeed]) -> str:
             lines.append(f"added = {feed.added.isoformat()}")
         blocks.append("\n".join(lines))
     return HEADER + "".join(f"\n{block}\n" for block in blocks)
+
+
+# ---------------------------------------------------------------------------------- OPML
+def parse_opml(content: bytes) -> list[CollectedFeed]:
+    """The feeds of an OPML file, as exported by FreshRSS and most feed readers.
+
+    Every ``outline`` with an ``xmlUrl`` is a feed, titled by its ``title`` or ``text``. The
+    outlines around it (the reader's folders) and its ``category`` attribute give its
+    categories. A feed listed twice is kept once.
+
+    Raises:
+        ValueError: If ``content`` is not an OPML document.
+    """
+    # No DTD, no entities, no network: an OPML file is data, never instructions to the parser.
+    parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False)
+    try:
+        root = etree.fromstring(content, parser)
+    except etree.XMLSyntaxError as exc:
+        msg = f"not a valid OPML file: {exc}"
+        raise ValueError(msg) from exc
+    if not isinstance(root.tag, str) or root.tag.lower() != "opml":
+        msg = f"not an OPML file: the root element is <{root.tag}>, not <opml>"
+        raise ValueError(msg)
+    feeds: list[CollectedFeed] = []
+    seen: set[str] = set()
+
+    def walk(node: Any, folders: tuple[str, ...]) -> None:
+        for outline in node.iterchildren("outline"):
+            url = str(outline.get("xmlUrl") or outline.get("xmlurl") or "").strip()
+            label = normalize_whitespace(str(outline.get("title") or outline.get("text") or ""))
+            if url:
+                extra = (c.strip().strip("/") for c in str(outline.get("category") or "").split(","))
+                categories = tuple(dict.fromkeys(c for c in (*folders, *extra) if c))
+                key = canonicalize_url(url)
+                if "://" in url and key not in seen:
+                    seen.add(key)
+                    feeds.append(CollectedFeed(url=url, title=label, categories=categories))
+            walk(outline, folders if url or not label else (*folders, label))
+
+    body = root.find("body")
+    walk(body if body is not None else root, ())
+    return feeds
 
 
 # ---------------------------------------------------------------------------------- download
