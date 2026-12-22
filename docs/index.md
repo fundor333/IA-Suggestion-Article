@@ -7,8 +7,7 @@ articles you are most likely to want to read. It learns what you like from what 
 - the posts you wrote;
 - the items you starred.
 
-Then it delivers the selection where you read: a FreshRSS label, a static web page with an Atom feed, Telegram, or the
-queue of [kobo-morning-paper](https://github.com/jstriblet/kobo-morning-paper).
+Then it delivers the selection where you read: a FreshRSS label, a static web page with an Atom feed, or Telegram.
 
 !!! note "Everything runs locally"
 
@@ -36,9 +35,8 @@ The name comes from the *gazeta*, the Venetian coin that bought the first news s
               → 1 "exploration" slot
   7. explain  "similar to <the article you saved>"
               "you already saved 7 articles from this source"
-  8. deliver  markdown · web (HTML + Atom) · FreshRSS label · Telegram · Kobo queue,
+  8. deliver  markdown · web (HTML + Atom) · FreshRSS label · Telegram,
               once per day and channel
-06:00  kobo-morning-paper builds the EPUB from the queue
 ```
 
 Every step, with the formulas and the setting behind it, is in [How it works](how-it-works.md).

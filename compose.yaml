@@ -21,8 +21,6 @@ services:
       - gazeta-data:/data
       # Serve this folder with nginx for the web channel (index.html, feed.xml, archive/).
       - ./output:/output
-      # kobo-morning-paper's folder: set delivery.kobo.queue_file = "/kobo/queue.txt" in config.toml.
-      - ~/kobo-articles:/kobo
     command: ["run"]
 
 volumes:

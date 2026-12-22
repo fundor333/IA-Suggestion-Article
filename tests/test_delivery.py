@@ -13,13 +13,11 @@ from pydantic import SecretStr
 from conftest import NOW
 from gazeta.config import (
     FreshRSSLabelDeliverySettings,
-    KoboDeliverySettings,
     TelegramDeliverySettings,
     WebDeliverySettings,
 )
 from gazeta.delivery.base import ChannelResult, DeliveryError, Digest, deliver_all, write_atomic
 from gazeta.delivery.freshrss_label import FreshRSSLabelDeliverer
-from gazeta.delivery.kobo import KoboQueueDeliverer
 from gazeta.delivery.markdown import MarkdownDeliverer
 from gazeta.delivery.render import markdown_escape, markdown_url
 from gazeta.delivery.telegram import TelegramDeliverer, pack_messages
@@ -41,7 +39,6 @@ def make_picks(make_item: Callable[..., Item], day: date = DAY, count: int = 3) 
             f"Pick {rank} <script>alert('x')</script> & [brackets]" if rank == 1 else f"Pick {rank}",
             "Body text " * 50,
             feed_title="Simon & Friends",
-            extractable=rank != 2,
         )
         explanation = Explanation(
             similar_title="Why I moved to uv",
@@ -227,37 +224,6 @@ def test_telegram_requires_configuration(make_item) -> None:
             )
         with pytest.raises(DeliveryError, match="token"):
             TelegramDeliverer(http, TelegramDeliverySettings(chat_id="1")).check()
-
-
-# ---------------------------------------------------------------------------- kobo
-def test_kobo_queue_append_is_idempotent(tmp_path: Path, make_item) -> None:
-    queue = tmp_path / "kobo-articles" / "queue.txt"
-    queue.parent.mkdir()
-    queue.write_text("# manual\nhttps://manual.example/1", encoding="utf-8")  # no trailing newline
-    deliverer = KoboQueueDeliverer(KoboDeliverySettings(enabled=True, queue_file=queue, max_items=10))
-    picks = make_picks(make_item)
-    assert deliverer.deliver(make_digest(picks)) == f"2 URLs appended to {queue}"
-    assert deliverer.deliver(make_digest(picks)) == f"2026-12-21 already in {queue}"
-    lines = queue.read_text(encoding="utf-8").splitlines()
-    assert lines == [
-        "# manual",
-        "https://manual.example/1",
-        "# gazeta 2026-12-21",
-        picks[0].item.url,
-        picks[2].item.url,  # the second pick is not extractable
-    ]
-
-
-def test_kobo_limits(tmp_path: Path, make_item) -> None:
-    queue = tmp_path / "queue.txt"
-    picks = make_picks(make_item, count=5)
-    loose = KoboQueueDeliverer(KoboDeliverySettings(queue_file=queue, max_items=2, require_extractable=False))
-    assert loose.urls_for(make_digest(picks)) == [picks[0].item.url, picks[1].item.url]
-    for pick in picks:
-        pick.item.extractable = None
-    strict = KoboQueueDeliverer(KoboDeliverySettings(queue_file=queue))
-    assert strict.deliver(make_digest(picks)) == "no readable article to queue"
-    assert not queue.exists()
 
 
 # ---------------------------------------------------------------------------- freshrss label

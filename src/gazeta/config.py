@@ -190,20 +190,6 @@ class TelegramDeliverySettings(_Section):
     api_url: str = "https://api.telegram.org"
 
 
-class KoboDeliverySettings(_Section):
-    """Append the picks to the queue read by kobo-morning-paper."""
-
-    enabled: bool = False
-    queue_file: Path = Path("~/kobo-articles/queue.txt")
-    max_items: int = Field(default=10, ge=1)
-    require_extractable: bool = True
-
-    @field_validator("queue_file")
-    @classmethod
-    def _expand(cls, value: Path) -> Path:
-        return value.expanduser()
-
-
 class DeliverySettings(_Section):
     """All delivery channels."""
 
@@ -211,7 +197,6 @@ class DeliverySettings(_Section):
     web: WebDeliverySettings = Field(default_factory=WebDeliverySettings)
     freshrss_label: FreshRSSLabelDeliverySettings = Field(default_factory=FreshRSSLabelDeliverySettings)
     telegram: TelegramDeliverySettings = Field(default_factory=TelegramDeliverySettings)
-    kobo: KoboDeliverySettings = Field(default_factory=KoboDeliverySettings)
 
 
 class FeedbackSettings(_Section):

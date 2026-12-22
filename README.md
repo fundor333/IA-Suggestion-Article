@@ -3,8 +3,7 @@
 Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/) and picks, every morning, the
 handful of articles you are most likely to want to read. It learns what you like from what you already did:
 the links you saved for your weeknotes, the posts you wrote, the items you starred. Then it delivers the
-selection where you read: a FreshRSS label, a static web page with an Atom feed, Telegram, or the queue of
-[kobo-morning-paper](https://github.com/jstriblet/kobo-morning-paper).
+selection where you read: a FreshRSS label, a static web page with an Atom feed, or Telegram.
 
 Everything runs locally: the ranking uses a small multilingual embedding model on the CPU and classic machine
 learning. No LLM API, no cloud service, and nothing about your reading leaves your network.
@@ -24,8 +23,7 @@ The name comes from the *gazeta*, the Venetian coin that bought the first news s
   5. enrich    the best candidates with only an excerpt get their full page (trafilatura) and are scored again
   6. select    duplicates removed → MMR for variety → at most 2 per feed → 1 "exploration" slot
   7. explain   "similar to <the article you saved>" · "you already saved 7 articles from this source"
-  8. deliver   markdown · web (HTML + Atom) · FreshRSS label · Telegram · Kobo queue (once per day and channel)
-06:00  kobo-morning-paper builds the EPUB from the queue
+  8. deliver   markdown · web (HTML + Atom) · FreshRSS label · Telegram (once per day and channel)
 ```
 
 **What counts as interest.**
@@ -137,8 +135,7 @@ once, and each channel receives them once. `--force` picks and delivers again.
 
 - **systemd (user timer)**: [`deploy/gazeta.service`](deploy/gazeta.service) and
   [`deploy/gazeta.timer`](deploy/gazeta.timer); instructions inside.
-- **cron**: [`deploy/crontab.example`](deploy/crontab.example). It replaces the `curate.sh` line of
-  kobo-morning-paper.
+- **cron**: [`deploy/crontab.example`](deploy/crontab.example).
 - **Docker**: `docker compose run --rm gazeta run`, see [`compose.yaml`](compose.yaml).
 
 Step by step, with backups and troubleshooting: [docs/deployment.md](docs/deployment.md).
@@ -154,9 +151,8 @@ configuration error.
 | Web | `delivery.web` | `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` (Atom, last 7 days) in `output_dir` |
 | FreshRSS label | `delivery.freshrss_label` | the picks tagged "Gazeta" in FreshRSS; the tag goes away after 7 days |
 | Telegram | `delivery.telegram` | one message with titles, links and reasons |
-| Kobo | `delivery.kobo` | the URLs appended to kobo-morning-paper's `queue.txt` |
 
-How to set up each channel (nginx for the web page, the Telegram bot, the Kobo queue) is in
+How to set up each channel (nginx for the web page, the Telegram bot) is in
 [docs/deployment.md](docs/deployment.md#channels). You can subscribe to `feed.xml` from FreshRSS itself:
 gazeta recognises its own feed and never ranks it.
 

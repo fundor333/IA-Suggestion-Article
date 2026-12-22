@@ -15,7 +15,6 @@ TOKEN = "42:doctor-token"
 
 
 def doctor_settings(tmp_path: Path, **delivery: object):
-    kobo_dir = tmp_path / "kobo-articles"
     return build_settings(
         tmp_path,
         freshrss={"url": "https://rss.test", "username": "me", "api_password": "pw"},
@@ -28,7 +27,6 @@ def doctor_settings(tmp_path: Path, **delivery: object):
         delivery={
             "web": {"enabled": True, "base_url": "https://reader.test/gazeta"},
             "telegram": {"enabled": True, "bot_token": TOKEN, "chat_id": "7"},
-            "kobo": {"enabled": True, "queue_file": str(kobo_dir / "queue.txt")},
             **delivery,
         },
     )
@@ -53,7 +51,6 @@ def services():
 
 
 def test_everything_healthy(tmp_path: Path, services: respx.MockRouter) -> None:
-    (tmp_path / "kobo-articles").mkdir()
     secrets = tmp_path / "secrets.toml"
     secrets.write_text("", encoding="utf-8")
     secrets.chmod(0o600)
@@ -65,7 +62,6 @@ def test_everything_healthy(tmp_path: Path, services: respx.MockRouter) -> None:
     assert results["ghost blog"].detail == "2 posts in the RSS feed"
     assert results["embedding model"].detail == "hashing-64 (64 dimensions)"
     assert results["telegram"].detail == "@gazeta_bot"
-    assert "will be created" in results["kobo queue"].detail
 
 
 def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.MockRouter) -> None:
@@ -75,8 +71,6 @@ def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.
     services.get("https://ghost.test/rss/").respond(502)
     with Gazeta(settings) as gazeta:
         results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
-    assert results["kobo queue"].status is Status.FAIL  # folder missing
-    assert "kobo-morning-paper" in results["kobo queue"].detail
     assert results["telegram"].status is Status.FAIL
     assert results["ghost blog"].status is Status.FAIL
     assert results["embedding model"].status is Status.SKIP
@@ -89,7 +83,7 @@ def test_disabled_checks_are_skipped(tmp_path: Path) -> None:
     with Gazeta(build_settings(tmp_path)) as gazeta:
         results = {r.name: r.status for r in Doctor(gazeta, check_model=False).run()}
     assert results["freshrss"] is Status.FAIL  # not configured
-    for name in ("appletune", "fundor333.com", "ghost blog", "telegram", "kobo queue", "web"):
+    for name in ("appletune", "fundor333.com", "ghost blog", "telegram", "web"):
         assert results[name] is Status.SKIP, name
     assert results["database"] is Status.OK
     assert results["secrets file"] is Status.SKIP  # no file given

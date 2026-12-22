@@ -1,7 +1,7 @@
 """Download article pages and extract their main text with trafilatura.
 
-Used to enrich candidates whose feed only carries a short excerpt, to fetch saved
-links without stored text, and to check that an article can be read on the Kobo.
+Used to enrich candidates whose feed only carries a short excerpt, and to fetch saved
+links without stored text.
 Requests are polite: one host at a time, with a pause between hits on the same host.
 """
 

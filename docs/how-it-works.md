@@ -117,10 +117,10 @@ left out when:
 
 ## Enrichment
 
-Many feeds carry only an excerpt. That makes a poor embedding and an article you cannot read on the Kobo. After the
-first scoring, gazeta looks at the best `enrich_top_k` candidates (50) and downloads the page of those whose text is
-shorter than `min_text_chars`. trafilatura extracts the main text, and the longer text replaces the excerpt in the database,
-where later syncs keep it. Then every candidate is scored again.
+Many feeds carry only an excerpt, and that makes a poor embedding. After the first scoring, gazeta looks at the best
+`enrich_top_k` candidates (50) and downloads the page of those whose text is shorter than `min_text_chars`. trafilatura
+extracts the main text, and the longer text replaces the excerpt in the database, where later syncs keep it. Then every
+candidate is scored again.
 
 Pages are fetched politely:
 
@@ -154,9 +154,6 @@ A page that could not be extracted is remembered and not fetched again. Candidat
    It shows you something beyond your usual sources, and your reaction teaches the model. When there is no such item,
    the slot goes back to the main selection, and there is always at least one main pick. Exploration picks come last
    and are marked.
-
-**Kobo check.** The Kobo channel may be on with `require_extractable`. Gazeta then checks that each pick's page can be
-extracted, fetching the ones never tried. The Kobo queue gets only those; the other channels get every pick.
 
 ## Explanations
 

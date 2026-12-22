@@ -137,14 +137,6 @@ retention_days = 7
 enabled = false
 chat_id = ""
 
-[delivery.kobo]
-# Append the picks to the queue of kobo-morning-paper (replaces its curate.sh step).
-enabled = false
-queue_file = "~/kobo-articles/queue.txt"
-max_items = 10
-# Only articles whose page could be extracted (the EPUB builder needs it).
-require_extractable = true
-
 [feedback]
 # FreshRSS label that marks an item as "not for me".
 dislike_label = "Non fa per me"

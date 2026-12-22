@@ -215,7 +215,6 @@ def test_recommend_enriches_short_excerpts(tmp_path: Path, http: httpx.Client) -
     settings = build_settings(
         tmp_path,
         ranking={"enrich_top_k": 10, "min_text_chars": 200, "exploration_slots": 0},
-        delivery={"kobo": {"enabled": True, "queue_file": str(tmp_path / "queue.txt")}},
     )
     rng = random.Random(1)
     with open_app(settings, http) as gazeta, respx.mock() as router:
@@ -228,7 +227,6 @@ def test_recommend_enriches_short_excerpts(tmp_path: Path, http: httpx.Client) -
         gazeta.storage.upsert_items([*short, full], NOW)
         router.get("https://one.test/a").respond(text=ARTICLE, headers={"content-type": "text/html"})
         router.get("https://two.test/b").respond(404)
-        router.get("https://three.test/c").respond(text=ARTICLE, headers={"content-type": "text/html"})
         result = gazeta.recommend(count=3, now=NOW)
         stored = gazeta.storage.get_items([i.id for i in [*short, full]])
     picked = {p.item.url for p in result.picks}
@@ -236,7 +234,7 @@ def test_recommend_enriches_short_excerpts(tmp_path: Path, http: httpx.Client) -
     assert stored[short[0].id].enriched
     assert stored[short[0].id].extractable is True
     assert stored[short[1].id].extractable is False
-    assert stored[full.id].extractable is True  # checked for the Kobo channel
+    assert stored[full.id].extractable is None  # long enough: its page is never fetched
 
 
 # ---------------------------------------------------------------------------- deliver / run
@@ -271,11 +269,10 @@ def test_deliverers_follow_the_settings(tmp_path: Path, http: httpx.Client) -> N
             "web": {"enabled": True},
             "freshrss_label": {"enabled": True},
             "telegram": {"enabled": True, "chat_id": "1"},
-            "kobo": {"enabled": True, "queue_file": str(tmp_path / "q.txt")},
         },
     )
     with open_app(settings, http) as gazeta:
-        assert [d.name for d in gazeta.deliverers()] == ["web", "freshrss_label", "telegram", "kobo"]
+        assert [d.name for d in gazeta.deliverers()] == ["web", "freshrss_label", "telegram"]
 
 
 def test_run_reports_failures(tmp_path: Path, http: httpx.Client) -> None:

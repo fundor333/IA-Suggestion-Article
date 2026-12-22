@@ -71,7 +71,6 @@ class Doctor:
             ("ghost blog", self._ghost_blog),
             ("embedding model", self._model),
             ("telegram", self._telegram),
-            ("kobo queue", self._kobo),
             ("web", self._web),
         ]
         results: list[CheckResult] = []
@@ -158,18 +157,6 @@ class Doctor:
             msg = "delivery.telegram.chat_id is empty"
             raise ConfigurationError(msg)
         return TelegramDeliverer(self.app.http, config).check()
-
-    def _kobo(self) -> str | None:
-        config = self.settings.delivery.kobo
-        if not config.enabled:
-            return None
-        folder = config.queue_file.parent
-        if not folder.is_dir():
-            msg = f"{folder} does not exist: is kobo-morning-paper installed on this host?"
-            raise ConfigurationError(msg)
-        writable_dir(folder)
-        state = "exists" if config.queue_file.exists() else "will be created"
-        return f"{config.queue_file} ({state})"
 
     def _web(self) -> str | None:
         config = self.settings.delivery.web

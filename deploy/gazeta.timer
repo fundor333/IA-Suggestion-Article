@@ -1,5 +1,5 @@
 [Unit]
-Description=Run gazeta every morning, before kobo-morning-paper builds the EPUB at 06:00
+Description=Run gazeta every morning at 05:30, so the picks are ready when you start reading
 
 [Timer]
 OnCalendar=*-*-* 05:30:00

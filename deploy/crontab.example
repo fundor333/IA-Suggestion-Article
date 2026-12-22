@@ -1,5 +1,4 @@
-# gazeta with cron (crontab -e). It replaces the curate.sh line of kobo-morning-paper:
-# gazeta appends the day's picks to ~/kobo-articles/queue.txt at 05:30, the EPUB is built at 06:00.
+# gazeta with cron (crontab -e). It runs at 05:30, so the day's picks are ready when you start reading.
 #
 # Secrets go in ~/.config/gazeta/secrets.toml (chmod 600), next to config.toml: gazeta reads it by
 # itself. To use environment variables instead, prefix the command with

@@ -247,15 +247,6 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | `chat_id` | `""` | Your chat with the bot: see [Telegram](deployment.md#telegram). |
 | `api_url` | `"https://api.telegram.org"` | Change it only for a self-hosted Bot API server. |
 
-### `[delivery.kobo]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `enabled` | `false` | Append the picks to kobo-morning-paper's queue. |
-| `queue_file` | `"~/kobo-articles/queue.txt"` | The queue file. |
-| `max_items` | `10` | At most N URLs a day. |
-| `require_extractable` | `true` | Queue only the articles whose page could be turned into clean text: the EPUB builder needs it. |
-
 ### `[feedback]`
 
 | Key | Default | Meaning |

@@ -18,7 +18,6 @@ import httpx
 from gazeta.config import ConfigurationError, Settings
 from gazeta.delivery.base import Deliverer, DeliveryReport, Digest, deliver_all
 from gazeta.delivery.freshrss_label import FreshRSSLabelDeliverer
-from gazeta.delivery.kobo import KoboQueueDeliverer
 from gazeta.delivery.markdown import MarkdownDeliverer
 from gazeta.delivery.telegram import TelegramDeliverer
 from gazeta.delivery.web import WebDeliverer
@@ -376,8 +375,6 @@ class Gazeta:
         candidates = self._enrich(candidates, model, end)
         eligible = [c for c in candidates if len(c.item.content_text) >= ranking.min_text_chars]
         selected = select_picks(eligible, ranking, day=day, count=count)
-        if self.settings.delivery.kobo.enabled and self.settings.delivery.kobo.require_extractable:
-            self._check_readable([candidate.item for candidate, _ in selected])
         picks = [
             Pick(
                 day=day,
@@ -413,12 +410,6 @@ class Gazeta:
             return candidates
         return self._score([c.item for c in candidates], model, now)
 
-    def _check_readable(self, items: list[Item]) -> None:
-        """Make sure every item has a known ``extractable`` flag (needed by the Kobo channel)."""
-        unknown = [item for item in items if item.extractable is None]
-        if unknown:
-            self._extract_into(unknown)
-
     def _extract_into(self, items: list[Item]) -> bool:
         """Download pages, store the longer text and the readability flag. True if any text changed."""
         pages = self.extractor().fetch_many([item.url for item in items])
@@ -449,8 +440,6 @@ class Gazeta:
             channels.append(FreshRSSLabelDeliverer(self.freshrss, self.storage, delivery.freshrss_label))
         if delivery.telegram.enabled:
             channels.append(TelegramDeliverer(self.http, delivery.telegram))
-        if delivery.kobo.enabled:
-            channels.append(KoboQueueDeliverer(delivery.kobo))
         return channels
 
     def digest(self, day: date, now: datetime | None = None) -> Digest:

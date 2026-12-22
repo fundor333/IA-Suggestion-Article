@@ -72,7 +72,6 @@ class Channel(StrEnum):
     WEB = "web"
     FRESHRSS_LABEL = "freshrss_label"
     TELEGRAM = "telegram"
-    KOBO = "kobo"
 
 
 @dataclass(slots=True)

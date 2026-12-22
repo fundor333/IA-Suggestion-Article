@@ -57,7 +57,6 @@ fails.
 | ghost blog | reads the RSS feed |
 | embedding model | loads the model, downloading it the first time, and embeds a sentence. `--skip-model` skips this. |
 | telegram | calls `getMe` with the token; fails when `chat_id` is empty |
-| kobo queue | the folder of `queue.txt` exists and is writable |
 | web | shows where the files go and the public URL |
 
 ## `gazeta sync`
@@ -112,7 +111,7 @@ If you choose again a day that was already delivered, `deliver` skips the channe
 gazeta deliver [--date YYYY-MM-DD] [--channel NAME]... [--force]
 ```
 
-Sends the stored picks of the day to the enabled channels: `markdown`, `web`, `freshrss_label`, `telegram` and `kobo`.
+Sends the stored picks of the day to the enabled channels: `markdown`, `web`, `freshrss_label` and `telegram`.
 Each channel delivers a day once: a channel that already succeeded shows as `skipped`. A channel that fails does not
 stop the others.
 
@@ -120,7 +119,7 @@ stop the others.
 |---|---|
 | `-d`, `--date` | The day to deliver. Default: today. |
 | `-C`, `--channel` | Only this channel; repeat the option for more. A channel disabled in the config is reported and ignored. |
-| `--force` | Deliver again to channels that already succeeded. Even then, the Kobo queue never gets the same day twice. |
+| `--force` | Deliver again to channels that already succeeded. |
 
 It exits with 1 when:
 

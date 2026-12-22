@@ -45,7 +45,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 | `ranking/explain.py` | The reasons of a pick. |
 | `delivery/base.py` | The `Deliverer` protocol, `deliver_all` and atomic file writes. |
 | `delivery/render.py` | The Jinja2 environment for `templates/`. |
-| `delivery/markdown.py`, `web.py`, `freshrss_label.py`, `telegram.py`, `kobo.py` | The channels. |
+| `delivery/markdown.py`, `web.py`, `freshrss_label.py`, `telegram.py` | The channels. |
 | `feedback.py` | Likes and dislikes from the CLI, ignored picks, real precision. |
 | `evaluation.py` | Leak-free backtest, baselines, weight tuning. |
 | `insights.py` | Interest clusters (k-means and TF-IDF) and top feeds. |
@@ -95,7 +95,7 @@ so it runs the production code with no possible look-ahead.
 | appletune | `/api/linksaved/` and `/api/blogrollrow/` (`?format=json`) | sync |
 | Hugo blog | `search.json` | sync, weekly |
 | Ghost blog | `/rss/`, `/sitemap-posts.xml`, then the posts missing from the feed | sync, weekly |
-| Article sites | the article page | enrichment, saved links without text, `gazeta feedback`, the Kobo check |
+| Article sites | the article page | enrichment, saved links without text, `gazeta feedback` |
 | Telegram Bot API | `getMe`, `sendMessage` | `doctor`, the Telegram channel |
 | Hugging Face | the model files, through fastembed | first use of a model |
 

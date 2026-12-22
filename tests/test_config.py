@@ -78,11 +78,6 @@ def test_config_lookup_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert resolve_config_path() == Path("~/.config/gazeta/config.toml").expanduser()
 
 
-def test_kobo_queue_path_is_expanded(tmp_path: Path) -> None:
-    config = write(tmp_path / "config.toml", '[delivery.kobo]\nqueue_file = "~/kobo/queue.txt"\n')
-    assert load_settings(config).delivery.kobo.queue_file == Path("~/kobo/queue.txt").expanduser()
-
-
 def test_secrets_file_next_to_the_config(tmp_path: Path) -> None:
     config = write(tmp_path / "config.toml", '[freshrss]\nurl = "https://rss.example.lan"\nusername = "me"\n')
     write(

@@ -6,8 +6,7 @@ Gazeta is a command that runs once a day and exits. It needs:
 - about 0.5 GB of disk;
 - no GPU.
 
-It runs on Linux and macOS. If you use the Kobo channel, run it on the host of kobo-morning-paper, or mount that
-host's `~/kobo-articles`: they share `queue.txt`.
+It runs on Linux and macOS.
 
 ## Install
 
@@ -29,7 +28,6 @@ To update: `git -C ~/src/gazeta pull && uv tool install --reinstall ~/src/gazeta
 | `/config/secrets.toml` | optional: your secrets, read-only, if you uncomment its line |
 | `/data` | database and models, in the `gazeta-data` volume (`GAZETA_DATA_DIR`) |
 | `/output` | Markdown and web files, from `./output` (`GAZETA_OUTPUT_DIR`) |
-| `/kobo` | kobo-morning-paper's `~/kobo-articles` |
 
 ```sh
 cp src/gazeta/data/config.example.toml config.toml    # then edit it
@@ -38,11 +36,10 @@ docker compose build
 docker compose run --rm gazeta doctor
 ```
 
-Three things to know with Docker:
+Two things to know with Docker:
 
 - The environment variables of the image win over `data_dir` and `output_dir` in the config.
-- Set `delivery.kobo.queue_file = "/kobo/queue.txt"`.
-- Folders you mount from the host, such as `./output` and `~/kobo-articles`, must be writable by uid 1000.
+- Folders you mount from the host, such as `./output`, must be writable by uid 1000.
 
 ## Secrets
 
@@ -80,7 +77,7 @@ GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN=...
 
 ## Schedule the daily run
 
-Run it before you start reading, and before kobo-morning-paper builds the EPUB at 06:00. The examples run at 05:30.
+Run it before you start reading. The examples run at 05:30.
 
 **systemd user timer** (Linux), with [`deploy/gazeta.service`][deploy/gazeta.service] and
 [`deploy/gazeta.timer`][deploy/gazeta.timer]:
@@ -110,21 +107,6 @@ A failure exits with 1 (partial) or 2 (configuration), and systemd marks the uni
 [commands](commands.md) page lists the exit codes.
 
 ## Channels
-
-### kobo-morning-paper
-
-Gazeta takes the place of kobo-morning-paper's curation step:
-
-1. enable `[delivery.kobo]` and set `queue_file` to its `queue.txt` (default `~/kobo-articles/queue.txt`);
-2. remove the `curate.sh` line from kobo-morning-paper's crontab. Gazeta fills the queue at 05:30, and the 06:00 build
-   turns it into the EPUB.
-
-Every day gazeta appends a `# gazeta YYYY-MM-DD` comment, then one URL per line:
-
-- at most `max_items` URLs;
-- only articles whose page could be extracted.
-
-It locks the file while writing. It never appends the same day twice, even with `--force`.
 
 ### Web page and Atom feed
 
@@ -184,7 +166,6 @@ Start with `gazeta doctor`, then rerun the failing command with `-v` for debug l
 | `No candidate items … run gazeta sync first?` | The sync ran and fetched items. Check `window_hours` and `timezone`. |
 | `No picks` | Everything was filtered out: items already read (`include_read`), excluded feeds, or text shorter than `min_text_chars`. |
 | `Not enough examples to train the classifier` | Fewer than 5 positive or 5 negative examples. Sync appletune and the stars, and some FreshRSS history. |
-| `kobo queue` fails with `does not exist` | kobo-morning-paper's folder is not on this host, or is not mounted. |
 | `telegram` fails | Check the token and `chat_id`, and that you wrote to the bot first. |
 | `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
 
