@@ -12,6 +12,8 @@ from gazzetta.delivery.render import render
 
 # Telegram rejects messages longer than 4096 characters.
 MAX_MESSAGE_CHARS = 4096
+# Chats where the bot must be a member (and, in a channel, an admin) to post.
+_SHARED_CHATS = frozenset({"group", "supergroup", "channel"})
 
 
 def pack_messages(header: str, blocks: list[str], limit: int = MAX_MESSAGE_CHARS) -> list[str]:
@@ -68,9 +70,41 @@ class TelegramDeliverer:
         return data
 
     def check(self) -> str:
-        """Verify the token and return the bot username (used by ``gazzetta doctor``)."""
-        result = self._call("getMe").get("result")
-        return f"@{result.get('username', '?')}" if isinstance(result, dict) else "?"
+        """Verify the token and that the bot can post in the chat (used by ``gazzetta doctor``).
+
+        Returns the bot username and the chat, e.g. ``@bot → channel «News»``.
+        """
+        me = self._call("getMe").get("result")
+        bot = me if isinstance(me, dict) else {}
+        chat_id = self._settings.chat_id
+        if not chat_id:
+            msg = "Telegram chat id is not configured (delivery.telegram.chat_id)"
+            raise DeliveryError(msg)
+        try:
+            found = self._call("getChat", {"chat_id": chat_id}).get("result")
+        except DeliveryError as exc:
+            if "chat not found" in str(exc) and chat_id.startswith("-") and not chat_id.startswith("-100"):
+                msg = f"{exc}. Channel and supergroup ids start with -100: try -100{chat_id[1:]}"
+                raise DeliveryError(msg) from None
+            raise
+        chat = found if isinstance(found, dict) else {}
+        kind = str(chat.get("type", "chat"))
+        if kind in _SHARED_CHATS:
+            self._check_membership(chat_id, kind, bot.get("id"))
+        name = chat.get("title") or chat.get("username") or chat.get("first_name") or chat_id
+        return f"@{bot.get('username', '?')} → {kind} «{name}»"
+
+    def _check_membership(self, chat_id: str, kind: str, bot_id: object) -> None:
+        """Fail unless the bot is in the group, or is a channel admin allowed to post."""
+        found = self._call("getChatMember", {"chat_id": chat_id, "user_id": bot_id}).get("result")
+        member = found if isinstance(found, dict) else {}
+        status = member.get("status")
+        if status in {"left", "kicked"}:
+            msg = f"the bot is not a member of the {kind} ({status})"
+            raise DeliveryError(msg)
+        if kind == "channel" and not (status == "creator" or member.get("can_post_messages")):
+            msg = "the bot cannot post in the channel: make it an administrator with the right to post messages"
+            raise DeliveryError(msg)
 
     def build_messages(self, digest: Digest) -> list[str]:
         """Render the digest as one or more HTML messages."""

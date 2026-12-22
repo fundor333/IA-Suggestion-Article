@@ -200,11 +200,14 @@ def test_telegram_delivery(make_item) -> None:
             json={"ok": True, "result": {}}
         )
         router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(
-            json={"ok": True, "result": {"username": "gazzetta_bot"}}
+            json={"ok": True, "result": {"id": 1, "username": "gazzetta_bot"}}
+        )
+        router.post(f"https://api.telegram.org/bot{TOKEN}/getChat").respond(
+            json={"ok": True, "result": {"id": 42, "type": "private", "first_name": "Matteo"}}
         )
         deliverer = telegram(http)
         assert deliverer.deliver(make_digest(make_picks(make_item))) == "1 message(s) sent"
-        assert deliverer.check() == "@gazzetta_bot"
+        assert deliverer.check() == "@gazzetta_bot → private «Matteo»"
     payload = json.loads(route.calls.last.request.content)
     assert payload["chat_id"] == "42"
     assert payload["parse_mode"] == "HTML"
@@ -229,6 +232,53 @@ def test_telegram_errors_never_contain_the_token(make_item) -> None:
         assert error.value.__suppress_context__
 
 
+def channel_check(http: httpx.Client, router: respx.MockRouter, chat_id: str, member: dict[str, Any]) -> str:
+    router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(
+        json={"ok": True, "result": {"id": 1, "username": "gazzetta_bot"}}
+    )
+    router.post(f"https://api.telegram.org/bot{TOKEN}/getChat").respond(
+        json={"ok": True, "result": {"id": int(chat_id), "type": "channel", "title": "News"}}
+    )
+    router.post(f"https://api.telegram.org/bot{TOKEN}/getChatMember").respond(json={"ok": True, "result": member})
+    settings = TelegramDeliverySettings(bot_token=SecretStr(TOKEN), chat_id=chat_id)
+    return TelegramDeliverer(http, settings).check()
+
+
+def test_telegram_check_channel(make_item) -> None:
+    admin = {"status": "administrator", "can_post_messages": True}
+    with httpx.Client() as http, respx.mock() as router:
+        assert channel_check(http, router, "-1005", admin) == "@gazzetta_bot → channel «News»"
+        member = json.loads(router.routes[2].calls.last.request.content)
+        assert member == {"chat_id": "-1005", "user_id": 1}
+
+
+@pytest.mark.parametrize(
+    ("member", "problem"),
+    [
+        ({"status": "administrator", "can_post_messages": False}, "cannot post"),
+        ({"status": "member"}, "cannot post"),
+        ({"status": "left"}, "not a member"),
+        ({"status": "kicked"}, "not a member"),
+    ],
+)
+def test_telegram_check_channel_rights(member: dict[str, Any], problem: str) -> None:
+    with httpx.Client() as http, respx.mock() as router, pytest.raises(DeliveryError, match=problem):
+        channel_check(http, router, "-1005", member)
+
+
+def test_telegram_check_suggests_the_channel_prefix() -> None:
+    with httpx.Client() as http, respx.mock() as router:
+        router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(json={"ok": True, "result": {"id": 1}})
+        router.post(f"https://api.telegram.org/bot{TOKEN}/getChat").respond(
+            400, json={"ok": False, "description": "Bad Request: chat not found"}
+        )
+        settings = TelegramDeliverySettings(bot_token=SecretStr(TOKEN), chat_id="-5637720787")
+        with pytest.raises(DeliveryError, match="try -1005637720787"):
+            TelegramDeliverer(http, settings).check()
+        with pytest.raises(DeliveryError, match=r"chat not found$"):
+            TelegramDeliverer(http, settings.model_copy(update={"chat_id": "-1005637720787"})).check()
+
+
 def test_telegram_requires_configuration(make_item) -> None:
     with httpx.Client() as http:
         with pytest.raises(DeliveryError, match="chat id"):
@@ -237,6 +287,10 @@ def test_telegram_requires_configuration(make_item) -> None:
             )
         with pytest.raises(DeliveryError, match="token"):
             TelegramDeliverer(http, TelegramDeliverySettings(chat_id="1")).check()
+    with httpx.Client() as http, respx.mock() as router:
+        router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(json={"ok": True, "result": {"id": 1}})
+        with pytest.raises(DeliveryError, match="chat id"):
+            TelegramDeliverer(http, TelegramDeliverySettings(bot_token=SecretStr(TOKEN))).check()
 
 
 # ---------------------------------------------------------------------------- freshrss label

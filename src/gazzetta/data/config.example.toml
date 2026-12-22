@@ -147,6 +147,8 @@ label = "Gazzetta"
 retention_days = 7
 
 [delivery.telegram]
+# chat_id: your chat with the bot, or a group or channel where it can post.
+# Channel and supergroup ids start with -100.
 enabled = false
 chat_id = ""
 

@@ -99,7 +99,7 @@ so it runs the production code with no possible look-ahead.
 | Ghost blog | `/rss/`, `/sitemap-posts.xml`, then the posts missing from the feed | sync, weekly |
 | Feeds of the collection | each feed URL; for `gazzetta feeds add`, also the page that announces the feed | sync, `gazzetta feeds add` |
 | Article sites | the article page | enrichment, saved links without text, `gazzetta feedback` |
-| Telegram Bot API | `getMe`, `sendMessage` | `doctor`, the Telegram channel |
+| Telegram Bot API | `getMe`, `getChat`, `getChatMember`, `sendMessage` | `doctor`, the Telegram channel |
 | Hugging Face | the model files, through fastembed | first use of a model |
 
 Stream requests use `ot` (only items newer than a time), `xt` (exclude a state) and `c` (continuation) to page through

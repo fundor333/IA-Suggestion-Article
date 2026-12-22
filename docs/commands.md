@@ -58,7 +58,7 @@ fails.
 | ghost blog | reads the RSS feed |
 | feed collection | reads `feeds.toml` and counts its feeds; fine when the file is missing |
 | embedding model | loads the model, downloading it the first time, and embeds a sentence. `--skip-model` skips this. |
-| telegram | calls `getMe` with the token; fails when `chat_id` is empty |
+| telegram | calls `getMe` with the token and `getChat` with `chat_id`; in a group or channel, also `getChatMember`, to check that the bot is a member and, in a channel, an administrator allowed to post. Fails when `chat_id` is empty, when the chat is not found (suggesting the `-100` prefix of channel ids when it is missing), or when the bot cannot post |
 | web | shows where the files go and the public URL |
 
 ## `gazzetta sync`

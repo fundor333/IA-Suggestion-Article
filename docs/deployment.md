@@ -142,9 +142,13 @@ the sync.
 ### Telegram
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN`.
-2. Send any message to the bot.
-3. Open `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` into `delivery.telegram.chat_id`.
-4. `gazzetta doctor` checks the token, and `gazzetta deliver --channel telegram` sends today's picks.
+2. Send any message to the bot. To post in a channel instead, add the bot to it as an administrator allowed to post
+   messages.
+3. Open `https://api.telegram.org/bot<token>/getUpdates` and copy the chat id into `delivery.telegram.chat_id`:
+   `message.chat.id` for a private chat, `my_chat_member.chat.id` or `channel_post.chat.id` for a channel. Copy it
+   whole: channel and supergroup ids start with `-100`.
+4. `gazzetta doctor` checks the token, finds the chat and, in a group or channel, checks that the bot can post there.
+   `gazzetta deliver --channel telegram` sends today's picks.
 
 The digest is split into as few messages as Telegram's 4096-character limit allows, with link previews off.
 
@@ -173,7 +177,8 @@ Start with `gazzetta doctor`, then rerun the failing command with `-v` for debug
 | `No candidate items … run gazzetta sync first?` | The sync ran and fetched items. Check `window_hours` and `timezone`. |
 | `No picks` | Everything was filtered out: items already read (`include_read`), excluded feeds, or text shorter than `min_text_chars`. |
 | `Not enough examples to train the classifier` | Fewer than 5 positive or 5 negative examples. Sync appletune and the stars, and some FreshRSS history. |
-| `telegram` fails | Check the token and `chat_id`, and that you wrote to the bot first. |
+| `telegram` fails with `chat not found` | The bot cannot see that chat. Write to the bot first, or add it to the group or channel. A channel or supergroup id starts with `-100`: the error suggests the full id when the prefix is missing. |
+| `telegram` fails with `cannot post` or `not a member` | Add the bot to the group, or make it a channel administrator allowed to post messages. |
 | `embedding model` fails | The first run downloads the model from Hugging Face. Later runs work offline. |
 
 [compose.yaml]: https://github.com/fundor333/gazzetta/blob/main/compose.yaml

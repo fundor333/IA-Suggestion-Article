@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 - Add a feed collection that gazeta downloads besides FreshRSS
 - Import an OPML file into the feed collection
 - Run on the feed collection alone, without FreshRSS
+- Check in doctor that the bot can post in the Telegram chat
 
 ### 🧰 Improvements
 

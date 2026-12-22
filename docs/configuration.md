@@ -313,7 +313,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 |---|---|---|
 | `enabled` | `false` | Send the digest to a Telegram chat. |
 | `bot_token` | `""` | Set it in `secrets.toml`, or with `GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
-| `chat_id` | `""` | Your chat with the bot: see [Telegram](deployment.md#telegram). |
+| `chat_id` | `""` | Your chat with the bot, or a group or channel where it can post: see [Telegram](deployment.md#telegram). Channel and supergroup ids start with `-100`. |
 | `api_url` | `"https://api.telegram.org"` | Change it only for a self-hosted Bot API server. |
 
 ### `[feedback]`

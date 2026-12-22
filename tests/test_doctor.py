@@ -45,7 +45,10 @@ def services():
         router.get("https://blog.test/search.json").respond(json=json.loads((FIXTURES / "search.json").read_text()))
         router.get("https://ghost.test/rss/").respond(content=(FIXTURES / "ghost_rss.xml").read_bytes())
         router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(
-            json={"ok": True, "result": {"username": "gazzetta_bot"}}
+            json={"ok": True, "result": {"id": 1, "username": "gazzetta_bot"}}
+        )
+        router.post(f"https://api.telegram.org/bot{TOKEN}/getChat").respond(
+            json={"ok": True, "result": {"id": 7, "type": "private", "first_name": "Matteo"}}
         )
         yield router
 
@@ -61,7 +64,7 @@ def test_everything_healthy(tmp_path: Path, services: respx.MockRouter) -> None:
     assert results["appletune"].detail == "reachable, 2 blogroll entries"
     assert results["ghost blog"].detail == "2 posts in the RSS feed"
     assert results["embedding model"].detail == "hashing-64 (64 dimensions)"
-    assert results["telegram"].detail == "@gazzetta_bot"
+    assert results["telegram"].detail == "@gazzetta_bot → private «Matteo»"
 
 
 def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.MockRouter) -> None:
