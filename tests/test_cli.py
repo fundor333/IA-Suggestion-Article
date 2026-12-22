@@ -7,11 +7,11 @@ import pytest
 from typer.testing import CliRunner
 
 from conftest import NOW, populate_history
-from gazeta import __version__
-from gazeta.cli import EXIT_CONFIG, EXIT_PARTIAL, app
-from gazeta.config import load_settings
-from gazeta.storage import Storage
-from gazeta.timeutils import get_zone, local_today
+from gazzetta import __version__
+from gazzetta.cli import EXIT_CONFIG, EXIT_PARTIAL, app
+from gazzetta.config import load_settings
+from gazzetta.storage import Storage
+from gazzetta.timeutils import get_zone, local_today
 
 runner = CliRunner()
 
@@ -66,7 +66,7 @@ def invoke(*args: str):
 
 
 def test_version_and_help() -> None:
-    assert invoke("--version").output.strip() == f"gazeta {__version__}"
+    assert invoke("--version").output.strip() == f"gazzetta {__version__}"
     result = invoke("--help")
     assert result.exit_code == 0
     assert "recommend" in result.output

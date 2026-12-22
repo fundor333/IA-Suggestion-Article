@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from gazeta.text import (
+from gazzetta.text import (
     canonicalize_url,
     clean_title,
     domain_of,
@@ -11,7 +11,7 @@ from gazeta.text import (
     markdown_to_text,
     title_from_url,
 )
-from gazeta.timeutils import day_bounds, get_zone, parse_loose_datetime
+from gazzetta.timeutils import day_bounds, get_zone, parse_loose_datetime
 
 
 @pytest.mark.parametrize(

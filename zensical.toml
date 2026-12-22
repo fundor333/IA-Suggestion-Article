@@ -2,15 +2,15 @@
 # .github/workflows/docs.yml. Preview it locally with `make docs`.
 
 [project]
-site_name = "Gazeta"
+site_name = "Gazzetta"
 site_description = "Daily reading picks from your FreshRSS or your own feeds, ranked locally by what you already saved and wrote."
 site_author = "Fundor333"
 # GitHub serves project pages under the custom domain of the account's user site.
-site_url = "https://fundor333.com/gazeta/"
+site_url = "https://fundor333.com/gazzetta/"
 copyright = "Copyright &copy; 2026 Fundor333"
 
-repo_url = "https://github.com/fundor333/gazeta"
-repo_name = "fundor333/gazeta"
+repo_url = "https://github.com/fundor333/gazzetta"
+repo_name = "fundor333/gazzetta"
 # Changes go to develop first (git-flow), so the edit button opens the page there.
 edit_uri = "edit/develop/docs/"
 
@@ -71,7 +71,7 @@ toggle.name = "Switch to system preference"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/fundor333/gazeta"
+link = "https://github.com/fundor333/gazzetta"
 
 [project.markdown_extensions]
 abbr = {}

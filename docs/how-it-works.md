@@ -1,14 +1,14 @@
-# How gazeta works
+# How gazzetta works
 
-This page follows a daily run step by step: what gazeta learns from, how it scores and chooses the articles, and
-which setting controls each step. Settings are in [configuration](configuration.md); modules are under `src/gazeta`.
+This page follows a daily run step by step: what gazzetta learns from, how it scores and chooses the articles, and
+which setting controls each step. Settings are in [configuration](configuration.md); modules are under `src/gazzetta`.
 
 ```
 sync ─► candidates ─► model ─► score ─► enrich ─► select ─► explain ─► deliver
 ```
 
 1. **Sync** copies new FreshRSS items and the entries of your [feed collection](configuration.md#the-feed-collection),
-   one or both, and your feedback into the local database (see [`gazeta sync`](commands.md#gazeta-sync)).
+   one or both, and your feedback into the local database (see [`gazzetta sync`](commands.md#gazzetta-sync)).
 2. **Candidates** are the items of the last `window_hours` that you may want to read.
 3. **The model** is trained from scratch on every signal you gave before now. It takes seconds, because the vectors
    are cached.
@@ -18,16 +18,16 @@ sync ─► candidates ─► model ─► score ─► enrich ─► select ─
 7. **Explain**: every pick says why it was chosen.
 8. **Deliver**: each channel receives the day once.
 
-## What gazeta learns from
+## What gazzetta learns from
 
 | Signal | Polarity | Base weight | Setting | Dated at |
 |---|---|---|---|---|
 | Link saved to appletune | positive | 1.0 | `sources.appletune.weight` | when you saved it |
-| FreshRSS star | positive | 0.8 | `sources.starred_weight` | when gazeta first saw the star |
-| `gazeta feedback like` | positive | 1.0 | `sources.like_weight` | when you ran the command |
+| FreshRSS star | positive | 0.8 | `sources.starred_weight` | when gazzetta first saw the star |
+| `gazzetta feedback like` | positive | 1.0 | `sources.like_weight` | when you ran the command |
 | Your post on the Hugo or Ghost blog | positive | 0.5 | `sources.*_blog.weight` | its publication date |
-| The FreshRSS dislike label | negative | 2.0 | `feedback.dislike_weight` | when gazeta first saw the label |
-| `gazeta feedback dislike` | negative | 2.0 | `feedback.dislike_weight` | when you ran the command |
+| The FreshRSS dislike label | negative | 2.0 | `feedback.dislike_weight` | when gazzetta first saw the label |
+| `gazzetta feedback dislike` | negative | 2.0 | `feedback.dislike_weight` | when you ran the command |
 | A pick you ignored (off by default) | negative | 0.3 | `feedback.implicit_negative_weight` | the pick's day plus `implicit_negative_after_days` |
 
 Each example fades with age:
@@ -41,10 +41,10 @@ URL comes from several sources, saved and starred for instance, only the heavies
 
 **Text.** Examples and candidates become the same kind of text: the title followed by the beginning of the body,
 `embedding.max_chars` characters in all. A saved article may also be among the stored items, from FreshRSS or the
-feed collection, with at least `min_text_chars` characters. In that case gazeta uses that text, so that saved articles and candidates are compared on equal
+feed collection, with at least `min_text_chars` characters. In that case gazzetta uses that text, so that saved articles and candidates are compared on equal
 terms.
 
-**Negatives.** The classifier also needs examples of what you do not save. Gazeta draws `negative_ratio` random
+**Negatives.** The classifier also needs examples of what you do not save. Gazzetta draws `negative_ratio` random
 stored items (from FreshRSS or the feed collection) per positive example. The items are older than the training moment and carry none of your labels, and
 each weighs 1. It then adds the explicit dislikes and, when enabled, the ignored picks. A few of the random items
 would have interested you, and the classifier tolerates that noise. The draw is seeded with the date, so the same day
@@ -57,7 +57,7 @@ ONNX Runtime. The result is a vector, 384 numbers with the default model: articl
 English, point in similar directions. Vectors are normalised, so the dot product of two vectors is their cosine similarity. Every vector
 is computed once and cached in the database.
 
-From the vectors and your examples, each candidate gets six signals, which `gazeta recommend --scores` shows:
+From the vectors and your examples, each candidate gets six signals, which `gazzetta recommend --scores` shows:
 
 | Signal | What it measures |
 |---|---|
@@ -98,7 +98,7 @@ score = w_clf × P(clf) + w_knn × P(knn) + w_src × P(src) + w_fresh × P(fresh
 ```
 
 The weights are `[ranking.weights]`. With the defaults (1, 1, 0.5, 0.2, 1, 1), an item with no penalty and no boost
-scores between 0 and 2.7. `gazeta evaluate --tune` suggests the four percentile weights that work best on your own
+scores between 0 and 2.7. `gazzetta evaluate --tune` suggests the four percentile weights that work best on your own
 history.
 
 ## Candidates
@@ -112,14 +112,14 @@ left out when:
 - its URL is already one of your examples: saved, starred, liked, disliked, ignored, or one of your posts;
 - you already read it in FreshRSS, unless `include_read = true`;
 - its feed is in `exclude_feeds`, given by id (`feed/42`), URL or exact title;
-- its feed is gazeta's own `feed.xml`: this happens when the web channel is on and has a `base_url`;
+- its feed is gazzetta's own `feed.xml`: this happens when the web channel is on and has a `base_url`;
 - its feed belongs to one of the `exclude_categories`, case-insensitive;
 - its link is on a domain, or under a URL prefix, listed in `exclude_links`;
 - it mentions one of the `mute_keywords`, whole words or phrases, case-insensitive.
 
 ## Enrichment
 
-Many feeds carry only an excerpt, and that makes a poor embedding. After the first scoring, gazeta looks at the best
+Many feeds carry only an excerpt, and that makes a poor embedding. After the first scoring, gazzetta looks at the best
 `enrich_top_k` candidates (50) and downloads the page of those whose text is shorter than `min_text_chars`. trafilatura
 extracts the main text, and the longer text replaces the excerpt in the database, where later syncs keep it. Then every
 candidate is scored again.
@@ -171,25 +171,25 @@ Every pick carries its reasons, in every channel, in the `locale` language (Ital
 
 - The random draws, for the negatives and for exploration, are seeded with the date: the same data gives the same
   picks.
-- The picks of a day are stored. `gazeta run` reuses them when it runs again that day, so every channel gets the same
-  list. `gazeta recommend` and `gazeta run --force` choose again.
+- The picks of a day are stored. `gazzetta run` reuses them when it runs again that day, so every channel gets the same
+  list. `gazzetta recommend` and `gazzetta run --force` choose again.
 - Each delivery is recorded per day and channel. A channel that succeeded is not repeated; one that failed is tried
   again at the next run.
 
 ## Feedback
 
-Gazeta has no buttons: it learns from what you already do.
+Gazzetta has no buttons: it learns from what you already do.
 
 - Save an article to appletune, which also puts it in your weeknotes.
 - Star it in FreshRSS, if you use it.
 - Tag it with the `feedback.dislike_label` label in FreshRSS.
-- Or run `gazeta feedback like URL` and `gazeta feedback dislike URL`.
+- Or run `gazzetta feedback like URL` and `gazzetta feedback dislike URL`.
 
-`gazeta sync` picks all of this up, and the next model includes it. Removing a star or a label removes the example at
+`gazzetta sync` picks all of this up, and the next model includes it. Removing a star or a label removes the example at
 the next sync.
 
 With `feedback.implicit_negatives = true`, the picks you neither saved, starred nor liked within
 `implicit_negative_after_days` become weak negatives. It is off by default, because not reading an article is not the
 same as disliking it.
 
-`gazeta profile` shows the real precision: the share of the recent picks that you then saved, starred or liked.
+`gazzetta profile` shows the real precision: the share of the recent picks that you then saved, starred or liked.

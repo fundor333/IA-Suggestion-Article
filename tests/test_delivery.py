@@ -11,22 +11,22 @@ import respx
 from pydantic import SecretStr
 
 from conftest import NOW
-from gazeta.config import (
+from gazzetta.config import (
     FreshRSSLabelDeliverySettings,
     TelegramDeliverySettings,
     WebDeliverySettings,
 )
-from gazeta.delivery.base import ChannelResult, DeliveryError, Digest, deliver_all, write_atomic
-from gazeta.delivery.freshrss_label import FreshRSSLabelDeliverer
-from gazeta.delivery.markdown import MarkdownDeliverer
-from gazeta.delivery.render import markdown_escape, markdown_url
-from gazeta.delivery.telegram import TelegramDeliverer, pack_messages
-from gazeta.delivery.web import FALLBACK_FEED_ID, WebDeliverer, entry_id, entry_timestamp
-from gazeta.models import ExampleSource, Explanation, Item, Pick
-from gazeta.sources.feed_collection import ITEM_ID_PREFIX
-from gazeta.sources.freshrss import FreshRSSClient
-from gazeta.storage import Storage
-from gazeta.timeutils import get_zone
+from gazzetta.delivery.base import ChannelResult, DeliveryError, Digest, deliver_all, write_atomic
+from gazzetta.delivery.freshrss_label import FreshRSSLabelDeliverer
+from gazzetta.delivery.markdown import MarkdownDeliverer
+from gazzetta.delivery.render import markdown_escape, markdown_url
+from gazzetta.delivery.telegram import TelegramDeliverer, pack_messages
+from gazzetta.delivery.web import FALLBACK_FEED_ID, WebDeliverer, entry_id, entry_timestamp
+from gazzetta.models import ExampleSource, Explanation, Item, Pick
+from gazzetta.sources.feed_collection import ITEM_ID_PREFIX
+from gazzetta.sources.freshrss import FreshRSSClient
+from gazzetta.storage import Storage
+from gazzetta.timeutils import get_zone
 
 DAY = date(2026, 12, 21)
 ZONE = get_zone("Europe/Rome")
@@ -56,7 +56,7 @@ def make_picks(make_item: Callable[..., Item], day: date = DAY, count: int = 3) 
 
 
 def make_digest(picks: list[Pick], locale: str = "it", day: date = DAY) -> Digest:
-    return Digest(day=day, picks=picks, locale=locale, generated_at=NOW, title="Gazeta")
+    return Digest(day=day, picks=picks, locale=locale, generated_at=NOW, title="Gazzetta")
 
 
 def store(storage: Storage, picks: list[Pick]) -> None:
@@ -85,7 +85,7 @@ def test_markdown_digest(tmp_path: Path, make_item) -> None:
     path = tmp_path / "archive" / "2026-12-21.md"
     assert detail == str(path)
     content = path.read_text(encoding="utf-8")
-    assert content.startswith("# Gazeta del 21 dicembre 2026\n")
+    assert content.startswith("# Gazzetta del 21 dicembre 2026\n")
     assert r"1. **[Pick 1 \<script\>alert\('x'\)\</script\> & \[brackets\]](" in content
     assert "Simile a «Why I moved to uv», che hai salvato il 2 novembre 2026" in content
     assert "Esplorazione" in content
@@ -95,7 +95,7 @@ def test_markdown_digest(tmp_path: Path, make_item) -> None:
 def test_markdown_digest_in_english_without_picks(tmp_path: Path) -> None:
     MarkdownDeliverer(tmp_path).deliver(make_digest([], locale="en"))
     content = (tmp_path / "archive" / "2026-12-21.md").read_text(encoding="utf-8")
-    assert "Gazeta for December 21, 2026" in content
+    assert "Gazzetta for December 21, 2026" in content
     assert "No article made the cut today." in content
 
 
@@ -105,7 +105,7 @@ def test_web_pages_and_atom_feed(tmp_path: Path, storage: Storage, make_item) ->
     store(storage, yesterday)
     picks = make_picks(make_item)
     store(storage, picks)
-    settings = WebDeliverySettings(enabled=True, base_url="https://reader.example.lan/gazeta/", feed_days=7)
+    settings = WebDeliverySettings(enabled=True, base_url="https://reader.example.lan/gazzetta/", feed_days=7)
     detail = WebDeliverer(tmp_path, storage, settings, ZONE).deliver(make_digest(picks))
     assert detail == f"3 files in {tmp_path}"
 
@@ -120,7 +120,7 @@ def test_web_pages_and_atom_feed(tmp_path: Path, storage: Storage, make_item) ->
 
     feed = feedparser.parse((tmp_path / "feed.xml").read_bytes())
     assert not feed.bozo, feed.get("bozo_exception")
-    assert feed.feed.title == "Gazeta"
+    assert feed.feed.title == "Gazzetta"
     assert len(feed.entries) == 5  # today and yesterday
     first = feed.entries[0]
     assert first.title.startswith("Pick 1 <script>")  # escaped once in XML, plain text for the reader
@@ -142,7 +142,7 @@ def test_web_feed_without_base_url(tmp_path: Path, storage: Storage, make_item) 
 def test_entry_ids_and_timestamps_are_stable(make_item) -> None:
     first, second = make_picks(make_item, count=2)
     assert entry_id(first, "https://x.example") == entry_id(first, "https://x.example")
-    assert entry_id(first, "").startswith("tag:gazeta.invalid,2026-12-21:")
+    assert entry_id(first, "").startswith("tag:gazzetta.invalid,2026-12-21:")
     assert entry_timestamp(first, ZONE) > entry_timestamp(second, ZONE)  # rank 1 looks newest
     assert entry_timestamp(first, ZONE).date() == DAY
 
@@ -166,7 +166,7 @@ def test_telegram_messages_are_escaped_html(make_item) -> None:
     with httpx.Client() as http:
         messages = telegram(http).build_messages(make_digest(make_picks(make_item)))
     text = "\n".join(messages)
-    assert "<b>📰 Gazeta del 21 dicembre 2026</b>" in text
+    assert "<b>📰 Gazzetta del 21 dicembre 2026</b>" in text
     assert "&lt;script&gt;" in text
     assert "<script>" not in text
     assert all(len(m) <= 4096 for m in messages)
@@ -188,11 +188,11 @@ def test_telegram_delivery(make_item) -> None:
             json={"ok": True, "result": {}}
         )
         router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(
-            json={"ok": True, "result": {"username": "gazeta_bot"}}
+            json={"ok": True, "result": {"username": "gazzetta_bot"}}
         )
         deliverer = telegram(http)
         assert deliverer.deliver(make_digest(make_picks(make_item))) == "1 message(s) sent"
-        assert deliverer.check() == "@gazeta_bot"
+        assert deliverer.check() == "@gazzetta_bot"
     payload = json.loads(route.calls.last.request.content)
     assert payload["chat_id"] == "42"
     assert payload["parse_mode"] == "HTML"
@@ -244,11 +244,13 @@ def test_freshrss_label_adds_and_expires(storage: Storage, make_item) -> None:
     today = make_picks(make_item)
     fake = FakeFreshRSS()
     deliverer = FreshRSSLabelDeliverer(
-        lambda: cast("FreshRSSClient", fake), storage, FreshRSSLabelDeliverySettings(label="Gazeta", retention_days=7)
+        lambda: cast("FreshRSSClient", fake),
+        storage,
+        FreshRSSLabelDeliverySettings(label="Gazzetta", retention_days=7),
     )
     detail = deliverer.deliver(make_digest(today))
-    assert fake.calls[0] == ([p.item.id for p in today], "user/-/label/Gazeta", None)
-    assert fake.calls[1] == (sorted(p.item.id for p in old), None, "user/-/label/Gazeta")
+    assert fake.calls[0] == ([p.item.id for p in today], "user/-/label/Gazzetta", None)
+    assert fake.calls[1] == (sorted(p.item.id for p in old), None, "user/-/label/Gazzetta")
     assert "removed the label from 2" in detail
     assert "feed collection" not in detail
 
@@ -258,7 +260,7 @@ def test_freshrss_label_skips_the_feed_collection(storage: Storage, make_item) -
     picks[1].item.id = f"{ITEM_ID_PREFIX}abc"
     fake = FakeFreshRSS()
     deliverer = FreshRSSLabelDeliverer(
-        lambda: cast("FreshRSSClient", fake), storage, FreshRSSLabelDeliverySettings(label="Gazeta")
+        lambda: cast("FreshRSSClient", fake), storage, FreshRSSLabelDeliverySettings(label="Gazzetta")
     )
     detail = deliverer.deliver(make_digest(picks))
     assert fake.calls[0][0] == [picks[0].item.id, picks[2].item.id]

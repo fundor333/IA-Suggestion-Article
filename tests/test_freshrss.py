@@ -8,7 +8,7 @@ import pytest
 import respx
 
 from conftest import FIXTURES
-from gazeta.sources.freshrss import (
+from gazzetta.sources.freshrss import (
     READING_LIST,
     FreshRSSAuthError,
     FreshRSSClient,
@@ -134,12 +134,12 @@ def test_edit_tag_batches_with_write_token(client: FreshRSSClient, api: respx.Mo
     token = api.get(f"{API}/reader/api/0/token").respond(text="write-token\n")
     edit = api.post(f"{API}/reader/api/0/edit-tag").respond(text="OK")
     ids = [f"tag:google.com,2005:reader/item/{i:016x}" for i in range(60)]
-    client.edit_tag(ids, add=label_stream("Gazeta"))
+    client.edit_tag(ids, add=label_stream("Gazzetta"))
     assert token.call_count == 1  # the token is reused across batches
     assert edit.call_count == 2  # 50 + 10
     form = parse_qs(edit.calls[0].request.content.decode())
     assert form["T"] == ["write-token"]
-    assert form["a"] == ["user/-/label/Gazeta"]
+    assert form["a"] == ["user/-/label/Gazzetta"]
     assert len(form["i"]) == 50
     assert "r" not in form
 
@@ -151,7 +151,7 @@ def test_edit_tag_rebuilds_the_token_after_a_401(client: FreshRSSClient, api: re
     edit = api.post(f"{API}/reader/api/0/edit-tag").mock(
         side_effect=[httpx.Response(401), httpx.Response(200, text="OK")]
     )
-    client.edit_tag(["id-1"], remove="user/-/label/Gazeta")
+    client.edit_tag(["id-1"], remove="user/-/label/Gazzetta")
     tokens = [parse_qs(call.request.content.decode())["T"] for call in edit.calls]
     assert tokens == [["old-token"], ["new-token"]]
 
@@ -160,7 +160,7 @@ def test_edit_tag_unexpected_answer(client: FreshRSSClient, api: respx.MockRoute
     api.get(f"{API}/reader/api/0/token").respond(text="t")
     api.post(f"{API}/reader/api/0/edit-tag").respond(text="Error: nope")
     with pytest.raises(FreshRSSError):
-        client.edit_tag(["id-1"], add="user/-/label/Gazeta")
+        client.edit_tag(["id-1"], add="user/-/label/Gazzetta")
 
 
 def test_edit_tag_without_work_does_nothing(client: FreshRSSClient) -> None:

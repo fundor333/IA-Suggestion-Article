@@ -1,14 +1,14 @@
 # One-shot container: run it from the host scheduler, e.g. in crontab
-#   30 5 * * * cd /opt/gazeta && docker compose run --rm gazeta run
+#   30 5 * * * cd /opt/gazzetta && docker compose run --rm gazzetta run
 # Other commands work the same way:
-#   docker compose run --rm gazeta doctor
-#   docker compose run --rm gazeta sync --backfill-days 90
-#   docker compose run --rm gazeta evaluate --tune
+#   docker compose run --rm gazzetta doctor
+#   docker compose run --rm gazzetta sync --backfill-days 90
+#   docker compose run --rm gazzetta evaluate --tune
 services:
-  gazeta:
+  gazzetta:
     build: .
-    image: gazeta:latest
-    # GAZETA_FRESHRSS__API_PASSWORD, GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN. To keep them in secrets.toml
+    image: gazzetta:latest
+    # GAZZETTA_FRESHRSS__API_PASSWORD, GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN. To keep them in secrets.toml
     # instead, mount it below (create it first: Docker would make a folder) and leave them out of .env.
     env_file:
       - path: .env
@@ -19,10 +19,10 @@ services:
       - ./config.toml:/config/config.toml:ro
       # - ./secrets.toml:/config/secrets.toml:ro
       # The feed collection: set sources.feeds.file = "/data/feeds.toml" in config.toml, /config is read-only.
-      - gazeta-data:/data
+      - gazzetta-data:/data
       # Serve this folder with nginx for the web channel (index.html, feed.xml, archive/).
       - ./output:/output
     command: ["run"]
 
 volumes:
-  gazeta-data:
+  gazzetta-data:

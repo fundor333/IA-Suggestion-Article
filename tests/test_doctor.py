@@ -5,11 +5,11 @@ import pytest
 import respx
 
 from conftest import FIXTURES, build_settings
-from gazeta.doctor import Doctor, Status, writable_dir
-from gazeta.insights import interest_clusters, top_feeds
-from gazeta.models import Feed
-from gazeta.pipeline import Gazeta
-from gazeta.profile import SourceAffinity
+from gazzetta.doctor import Doctor, Status, writable_dir
+from gazzetta.insights import interest_clusters, top_feeds
+from gazzetta.models import Feed
+from gazzetta.pipeline import Gazzetta
+from gazzetta.profile import SourceAffinity
 
 TOKEN = "42:doctor-token"
 
@@ -25,7 +25,7 @@ def doctor_settings(tmp_path: Path, **delivery: object):
             "ghost_blog": {"enabled": True, "base_url": "https://ghost.test"},
         },
         delivery={
-            "web": {"enabled": True, "base_url": "https://reader.test/gazeta"},
+            "web": {"enabled": True, "base_url": "https://reader.test/gazzetta"},
             "telegram": {"enabled": True, "bot_token": TOKEN, "chat_id": "7"},
             **delivery,
         },
@@ -45,7 +45,7 @@ def services():
         router.get("https://blog.test/search.json").respond(json=json.loads((FIXTURES / "search.json").read_text()))
         router.get("https://ghost.test/rss/").respond(content=(FIXTURES / "ghost_rss.xml").read_bytes())
         router.post(f"https://api.telegram.org/bot{TOKEN}/getMe").respond(
-            json={"ok": True, "result": {"username": "gazeta_bot"}}
+            json={"ok": True, "result": {"username": "gazzetta_bot"}}
         )
         yield router
 
@@ -54,14 +54,14 @@ def test_everything_healthy(tmp_path: Path, services: respx.MockRouter) -> None:
     secrets = tmp_path / "secrets.toml"
     secrets.write_text("", encoding="utf-8")
     secrets.chmod(0o600)
-    with Gazeta(doctor_settings(tmp_path)) as gazeta:
-        results = {r.name: r for r in Doctor(gazeta, secrets_file=secrets).run()}
+    with Gazzetta(doctor_settings(tmp_path)) as gazzetta:
+        results = {r.name: r for r in Doctor(gazzetta, secrets_file=secrets).run()}
     assert {name: r.status for name, r in results.items()} == dict.fromkeys(results, Status.OK)
     assert results["freshrss"].detail == "logged in, 2 subscriptions"
     assert results["appletune"].detail == "reachable, 2 blogroll entries"
     assert results["ghost blog"].detail == "2 posts in the RSS feed"
     assert results["embedding model"].detail == "hashing-64 (64 dimensions)"
-    assert results["telegram"].detail == "@gazeta_bot"
+    assert results["telegram"].detail == "@gazzetta_bot"
 
 
 def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.MockRouter) -> None:
@@ -69,8 +69,8 @@ def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.
         tmp_path, telegram={"enabled": True, "bot_token": TOKEN, "chat_id": ""}, web={"enabled": True}
     )
     services.get("https://ghost.test/rss/").respond(502)
-    with Gazeta(settings) as gazeta:
-        results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
+    with Gazzetta(settings) as gazzetta:
+        results = {r.name: r for r in Doctor(gazzetta, check_model=False).run()}
     assert results["telegram"].status is Status.FAIL
     assert results["ghost blog"].status is Status.FAIL
     assert results["embedding model"].status is Status.SKIP
@@ -80,8 +80,8 @@ def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.
 
 
 def test_disabled_checks_are_skipped(tmp_path: Path) -> None:
-    with Gazeta(build_settings(tmp_path)) as gazeta:
-        results = {r.name: r.status for r in Doctor(gazeta, check_model=False).run()}
+    with Gazzetta(build_settings(tmp_path)) as gazzetta:
+        results = {r.name: r.status for r in Doctor(gazzetta, check_model=False).run()}
     assert results["freshrss"] is Status.FAIL  # neither FreshRSS nor a feed collection
     for name in ("appletune", "fundor333.com", "ghost blog", "telegram", "web"):
         assert results[name] is Status.SKIP, name
@@ -93,26 +93,26 @@ def test_freshrss_is_optional_with_a_feed_collection(tmp_path: Path) -> None:
     feeds = tmp_path / "feeds.toml"
     feeds.write_text('[[feed]]\nurl = "https://small.test/feed.xml"\n', encoding="utf-8")
     settings = build_settings(tmp_path, sources={"feeds": {"file": str(feeds)}})
-    with Gazeta(settings) as gazeta:
-        results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
+    with Gazzetta(settings) as gazzetta:
+        results = {r.name: r for r in Doctor(gazzetta, check_model=False).run()}
     assert results["freshrss"].status is Status.SKIP
     assert results["feed collection"].detail == f"1 feeds in {feeds}"
     labelled = build_settings(
         tmp_path, sources={"feeds": {"file": str(feeds)}}, delivery={"freshrss_label": {"enabled": True}}
     )
-    with Gazeta(labelled) as gazeta:
-        results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
+    with Gazzetta(labelled) as gazzetta:
+        results = {r.name: r for r in Doctor(gazzetta, check_model=False).run()}
     assert results["freshrss"].status is Status.FAIL
     assert "freshrss_label" in results["freshrss"].detail
 
 
 def test_secrets_file_permissions(tmp_path: Path) -> None:
     secrets = tmp_path / "secrets.toml"
-    with Gazeta(build_settings(tmp_path)) as gazeta:
-        missing = {r.name: r for r in Doctor(gazeta, check_model=False, secrets_file=secrets).run()}
+    with Gazzetta(build_settings(tmp_path)) as gazzetta:
+        missing = {r.name: r for r in Doctor(gazzetta, check_model=False, secrets_file=secrets).run()}
         secrets.write_text("", encoding="utf-8")
         secrets.chmod(0o644)
-        readable = {r.name: r for r in Doctor(gazeta, check_model=False, secrets_file=secrets).run()}
+        readable = {r.name: r for r in Doctor(gazzetta, check_model=False, secrets_file=secrets).run()}
     assert missing["secrets file"].status is Status.OK
     assert "environment" in missing["secrets file"].detail
     assert readable["secrets file"].status is Status.FAIL

@@ -1,6 +1,6 @@
-# Gazeta
+# Gazzetta
 
-Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/), or a list of feeds of your own, or both,
+Gazzetta reads everything that reaches your [FreshRSS](https://freshrss.org/), or a list of feeds of your own, or both,
 and picks, every morning, the handful of articles you are most likely to want to read. It learns what you like from what you already did:
 
 - the links you saved for your weeknotes;
@@ -16,10 +16,10 @@ Then it delivers the selection where you read: a FreshRSS label, a static web pa
 
 The name comes from the *gazeta*, the Venetian coin that bought the first news sheets, hence "gazzetta".
 
-## A day with gazeta
+## A day with gazzetta
 
 ```
-05:30  gazeta run
+05:30  gazzetta run
   1. sync     FreshRSS (new items, subscriptions, stars, dislike label),
               your feed collection (feeds.toml),
               appletune (saved links, blogroll), your blogs (weekly)
@@ -56,28 +56,28 @@ You need:
 Install the command and write the config file:
 
 ```sh
-git clone https://github.com/fundor333/gazeta.git && cd gazeta
-uv tool install .   # puts the `gazeta` command in ~/.local/bin
-gazeta init         # writes config.toml, secrets.toml and feeds.toml in ~/.config/gazeta/
+git clone https://github.com/fundor333/gazzetta.git && cd gazzetta
+uv tool install .   # puts the `gazzetta` command in ~/.local/bin
+gazzetta init         # writes config.toml, secrets.toml and feeds.toml in ~/.config/gazzetta/
 ```
 
-Then give gazeta a source of articles, or both:
+Then give gazzetta a source of articles, or both:
 
 - **FreshRSS**: set `freshrss.url` and `freshrss.username` in `config.toml`, and the API password in `secrets.toml`,
   which only you can read;
-- **your own feeds**: `gazeta feeds import subscriptions.opml` (the export of any feed reader) or
-  `gazeta feeds add URL`, and leave FreshRSS unset.
+- **your own feeds**: `gazzetta feeds import subscriptions.opml` (the export of any feed reader) or
+  `gazzetta feeds add URL`, and leave FreshRSS unset.
 
 Then:
 
 ```sh
-gazeta doctor                    # check login, sources, model and channels
-gazeta sync --backfill-days 90   # FreshRSS history, to learn from and to evaluate
-gazeta evaluate --tune           # how good is the ranking on your past weeks?
-gazeta recommend --dry-run       # today's picks and their reasons, not stored
+gazzetta doctor                    # check login, sources, model and channels
+gazzetta sync --backfill-days 90   # FreshRSS history, to learn from and to evaluate
+gazzetta evaluate --tune           # how good is the ranking on your past weeks?
+gazzetta recommend --dry-run       # today's picks and their reasons, not stored
 ```
 
-When the picks look right, schedule `gazeta run` every morning: [Deployment](deployment.md) shows how with systemd,
+When the picks look right, schedule `gazzetta run` every morning: [Deployment](deployment.md) shows how with systemd,
 cron or Docker.
 
 ## Guides
@@ -130,7 +130,7 @@ cron or Docker.
 
 ## Privacy
 
-All data stays in one SQLite file, by default `~/.local/share/gazeta/gazeta.sqlite3`. Gazeta only talks to:
+All data stays in one SQLite file, by default `~/.local/share/gazzetta/gazzetta.sqlite3`. Gazzetta only talks to:
 
 - your FreshRSS and appletune;
 - the feeds of your collection;

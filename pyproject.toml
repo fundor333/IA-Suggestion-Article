@@ -1,5 +1,5 @@
 [project]
-name = "gazeta"
+name = "gazzetta"
 version = "0.1.0"
 description = "Daily reading picks from your FreshRSS or your own feeds, ranked locally by what you already saved and wrote."
 readme = "README.md"
@@ -31,7 +31,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gazeta = "gazeta.cli:app"
+gazzetta = "gazzetta.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
@@ -89,7 +89,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "S101", "S105", "S106", "S311", "PLR2004", "PLC0415", "PLR0917"]
 # Typer maps every command option to a function parameter.
-"src/gazeta/cli.py" = ["PLR0917"]
+"src/gazzetta/cli.py" = ["PLR0917"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -105,16 +105,16 @@ line-ending = "lf"
 # --------------------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers", "--strict-config", "-ra", "--cov=gazeta", "--cov-report=term-missing:skip-covered"]
+addopts = ["--strict-markers", "--strict-config", "-ra", "--cov=gazzetta", "--cov-report=term-missing:skip-covered"]
 filterwarnings = [
-    "error::DeprecationWarning:gazeta.*",
-    # trafilatura probes urllib3's optional SOCKS support at import time (see gazeta/__init__.py).
+    "error::DeprecationWarning:gazzetta.*",
+    # trafilatura probes urllib3's optional SOCKS support at import time (see gazzetta/__init__.py).
     "ignore:SOCKS support in urllib3 requires:urllib3.exceptions.DependencyWarning",
 ]
 
 [tool.coverage.run]
 branch = true
-source = ["gazeta"]
+source = ["gazzetta"]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]

@@ -27,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      # Only the docs group: neither gazeta nor its dependencies are needed to build the site.
+      # Only the docs group: neither gazzetta nor its dependencies are needed to build the site.
       - name: Build
         run: uv run --locked --only-group docs zensical build --clean --strict
       - name: Upload

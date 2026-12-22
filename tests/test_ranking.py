@@ -8,19 +8,26 @@ import numpy as np
 import pytest
 
 from conftest import NOW, TOPICS, build_settings, topic_text
-from gazeta.config import RankingSettings, Settings
-from gazeta.embeddings import CachedEmbedder, HashingEmbedder, build_embedder, cache_key, l2_normalize
-from gazeta.models import Example, ExampleSource, Feed, Item
-from gazeta.profile import (
+from gazzetta.config import RankingSettings, Settings
+from gazzetta.embeddings import CachedEmbedder, HashingEmbedder, build_embedder, cache_key, l2_normalize
+from gazzetta.models import Example, ExampleSource, Feed, Item
+from gazzetta.profile import (
     SourceAffinity,
     build_interest_model,
     compute_source_affinity,
     source_weight,
     time_decay,
 )
-from gazeta.ranking.explain import explain
-from gazeta.ranking.scoring import Candidate, compile_keywords, freshness, keyword_hits, percentile_ranks, score_items
-from gazeta.ranking.selection import (
+from gazzetta.ranking.explain import explain
+from gazzetta.ranking.scoring import (
+    Candidate,
+    compile_keywords,
+    freshness,
+    keyword_hits,
+    percentile_ranks,
+    score_items,
+)
+from gazzetta.ranking.selection import (
     FilterRules,
     LinkRules,
     day_seed,
@@ -32,8 +39,8 @@ from gazeta.ranking.selection import (
     resolve_excluded_feeds,
     select_picks,
 )
-from gazeta.sources.appletune import Blogroll
-from gazeta.storage import Storage
+from gazzetta.sources.appletune import Blogroll
+from gazzetta.storage import Storage
 
 
 # ---------------------------------------------------------------------------- embeddings
@@ -237,14 +244,14 @@ def candidate(item: Item, vector: list[float], score: float, **kwargs) -> Candid
 def test_own_feed_and_excluded_feeds() -> None:
     feeds = {
         "feed/1": Feed(id="feed/1", title="Noisy", url="https://noisy.example/rss"),
-        "feed/2": Feed(id="feed/2", title="Gazeta", url="https://reader.example.lan/gazeta/feed.xml"),
+        "feed/2": Feed(id="feed/2", title="Gazzetta", url="https://reader.example.lan/gazzetta/feed.xml"),
         "feed/3": Feed(id="feed/3", title="Other", url="https://other.example/rss"),
         "feed/4": Feed(id="feed/4", title="By URL", url="http://www.byurl.example/rss/"),
     }
-    assert own_feed_url("https://reader.example.lan/gazeta/") == "https://reader.example.lan/gazeta/feed.xml"
+    assert own_feed_url("https://reader.example.lan/gazzetta/") == "https://reader.example.lan/gazzetta/feed.xml"
     assert own_feed_url("") == ""
     excluded = resolve_excluded_feeds(
-        feeds, ["Noisy", "feed/3", "https://byurl.example/rss"], own_site_url="https://reader.example.lan/gazeta"
+        feeds, ["Noisy", "feed/3", "https://byurl.example/rss"], own_site_url="https://reader.example.lan/gazzetta"
     )
     assert excluded == {"feed/1", "feed/2", "feed/3", "feed/4"}
 

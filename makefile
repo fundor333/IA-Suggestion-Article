@@ -39,23 +39,23 @@ precommit: ## Run every pre-commit hook on every file
 
 .PHONY: run
 run: ## The daily job: sync, recommend, deliver
-	@$(UV_RUN) gazeta run
+	@$(UV_RUN) gazzetta run
 
 .PHONY: dry-run
 dry-run: ## Show today's picks without saving or delivering them
-	@$(UV_RUN) gazeta recommend --dry-run
+	@$(UV_RUN) gazzetta recommend --dry-run
 
 .PHONY: doctor
 doctor: ## Check configuration, sources, model and channels
-	@$(UV_RUN) gazeta doctor
+	@$(UV_RUN) gazzetta doctor
 
 .PHONY: evaluate
 evaluate: ## Backtest the ranking on your own history and tune the weights
-	@$(UV_RUN) gazeta evaluate --tune
+	@$(UV_RUN) gazzetta evaluate --tune
 
 .PHONY: profile
-profile: ## Show what gazeta learned about your interests
-	@$(UV_RUN) gazeta profile
+profile: ## Show what gazzetta learned about your interests
+	@$(UV_RUN) gazzetta profile
 
 .PHONY: update
 update: ## Update the dependencies and the hooks
@@ -68,7 +68,7 @@ build: ## Build the wheel and the source distribution
 
 .PHONY: docker-build
 docker-build: ## Build the Docker image
-	@docker build -t gazeta:$$(uv version --short) -t gazeta:latest .
+	@docker build -t gazzetta:$$(uv version --short) -t gazzetta:latest .
 
 .PHONY: docs
 docs: ## Preview the documentation site at http://localhost:8000

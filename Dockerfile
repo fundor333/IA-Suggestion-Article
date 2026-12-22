@@ -16,18 +16,18 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # ---- runtime: same Python, only the virtual environment, unprivileged user
 FROM python:3.13-slim-bookworm
-RUN groupadd --system --gid 1000 gazeta \
-    && useradd --system --uid 1000 --gid gazeta --create-home --home-dir /home/gazeta gazeta \
+RUN groupadd --system --gid 1000 gazzetta \
+    && useradd --system --uid 1000 --gid gazzetta --create-home --home-dir /home/gazzetta gazzetta \
     && mkdir -p /data /output /config \
-    && chown gazeta:gazeta /data /output
-COPY --from=builder --chown=gazeta:gazeta /app/.venv /app/.venv
+    && chown gazzetta:gazzetta /data /output
+COPY --from=builder --chown=gazzetta:gazzetta /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    GAZETA_CONFIG=/config/config.toml \
-    GAZETA_DATA_DIR=/data \
-    GAZETA_OUTPUT_DIR=/output
+    GAZZETTA_CONFIG=/config/config.toml \
+    GAZZETTA_DATA_DIR=/data \
+    GAZZETTA_OUTPUT_DIR=/output
 # /data holds the database and the embedding model (~0.2 GB, downloaded on first use).
 VOLUME ["/data", "/output"]
-USER gazeta
-ENTRYPOINT ["gazeta"]
+USER gazzetta
+ENTRYPOINT ["gazzetta"]
 CMD ["run"]

@@ -1,7 +1,7 @@
 """Shared fixtures: isolated settings, a temporary database, a fast embedder and data factories.
 
 Nothing here touches the network or downloads a model: HTTP is mocked with respx and the
-embeddings come from the lexical :class:`~gazeta.embeddings.HashingEmbedder`.
+embeddings come from the lexical :class:`~gazzetta.embeddings.HashingEmbedder`.
 """
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ from typing import Any
 
 import pytest
 
-from gazeta.config import Settings, load_settings
-from gazeta.embeddings import HashingEmbedder
-from gazeta.models import Example, ExampleSource, Feed, Item, Polarity
-from gazeta.storage import Storage
-from gazeta.text import canonicalize_url
+from gazzetta.config import Settings, load_settings
+from gazzetta.embeddings import HashingEmbedder
+from gazzetta.models import Example, ExampleSource, Feed, Item, Polarity
+from gazzetta.storage import Storage
+from gazzetta.text import canonicalize_url
 
 FIXTURES = Path(__file__).parent / "fixtures"
 # 05:30 in Rome, the time of the daily run.
@@ -48,11 +48,11 @@ def topic_text(topic: str, rng: random.Random, words: int = 80) -> str:
 
 @pytest.fixture(autouse=True)
 def _isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Ignore the developer's own config file and GAZETA_* variables."""
+    """Ignore the developer's own config file and GAZZETTA_* variables."""
     for key in list(os.environ):
-        if key.startswith("GAZETA_"):
+        if key.startswith("GAZZETTA_"):
             monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("GAZETA_CONFIG", str(tmp_path / "missing-config.toml"))
+    monkeypatch.setenv("GAZZETTA_CONFIG", str(tmp_path / "missing-config.toml"))
 
 
 def build_settings(tmp_path: Path, **overrides: Any) -> Settings:

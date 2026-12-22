@@ -13,14 +13,14 @@ make check      # lint, type-check, tests
 On an Apple Silicon Mac, use an arm64 Python. fastembed needs onnxruntime, which has no wheel for x86_64 macOS, so
 installing with a Python that runs under Rosetta fails.
 
-To run gazeta from the checkout, keep three local files, all ignored by git:
+To run gazzetta from the checkout, keep three local files, all ignored by git:
 
 - `config.toml`;
 - `secrets.toml`, next to it, with the secrets;
-- `.env`, with `GAZETA_CONFIG=config.toml`.
+- `.env`, with `GAZZETTA_CONFIG=config.toml`.
 
 `make run`, `make dry-run`, `make doctor`, `make evaluate` and `make profile` pass `.env` to uv when it exists. Any
-other command works the same way: `uv run --env-file=.env gazeta sync`.
+other command works the same way: `uv run --env-file=.env gazzetta sync`.
 
 ## Make targets
 
@@ -34,7 +34,7 @@ other command works the same way: `uv run --env-file=.env gazeta sync`.
 | `test` | pytest with coverage. |
 | `check` | `lint`, `typecheck` and `test`. |
 | `precommit` | Every pre-commit hook on every file. |
-| `run`, `dry-run`, `doctor`, `evaluate`, `profile` | The gazeta commands, with `.env`. |
+| `run`, `dry-run`, `doctor`, `evaluate`, `profile` | The gazzetta commands, with `.env`. |
 | `update` | Upgrade the locked dependencies and the hooks. |
 | `build` | Build the wheel and the source distribution. |
 | `docker-build` | Build the image, tagged with the version and `latest`. |
@@ -50,19 +50,19 @@ other command works the same way: `uv run --env-file=.env gazeta sync`.
 - **HTTP** is mocked with respx. Realistic payloads live in `tests/fixtures/`: Google Reader pages and subscriptions,
   appletune, `search.json`, the Ghost RSS feed and sitemap, an article page.
 - **Embeddings** come from `hashing-256`, a deterministic lexical stand-in for the real model.
-- **Isolation.** Every test gets its own SQLite file in a temporary folder. `GAZETA_*` variables from your shell are
+- **Isolation.** Every test gets its own SQLite file in a temporary folder. `GAZZETTA_*` variables from your shell are
   cleared, so they cannot leak into the tests.
 - **Synthetic history.** `populate_history` in `tests/conftest.py` builds weeks of FreshRSS history in which some
   topics are always saved. The backtest tests check two things on it: that the ranking finds those topics better than
   the baselines, and that no day sees its own answers.
 
-A `DeprecationWarning` raised from gazeta's own code fails the tests. To run a subset:
+A `DeprecationWarning` raised from gazzetta's own code fails the tests. To run a subset:
 
 ```sh
 uv run pytest tests/test_ranking.py -k mmr
 ```
 
-The tests never load the real embedding model. `uv run gazeta doctor` downloads it and checks that it works.
+The tests never load the real embedding model. `uv run gazzetta doctor` downloads it and checks that it works.
 
 ## Code conventions
 
@@ -102,7 +102,7 @@ A version gets its own section in the changelog once it is tagged.
 ## Documentation
 
 The documentation is Markdown in `docs/`, built into a website by [Zensical](https://zensical.org/) and published
-on GitHub Pages at <https://fundor333.com/gazeta/>. `zensical.toml` holds the site settings and the
+on GitHub Pages at <https://fundor333.com/gazzetta/>. `zensical.toml` holds the site settings and the
 navigation: add a new page there too. Zensical sits in its own `docs` dependency group, so `make install` and the
 test CI leave it out.
 

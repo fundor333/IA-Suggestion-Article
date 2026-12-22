@@ -1,6 +1,6 @@
 # Evaluating and tuning the ranking
 
-`gazeta evaluate` answers one question: had gazeta been running in the past weeks, how many of the articles you went
+`gazzetta evaluate` answers one question: had gazzetta been running in the past weeks, how many of the articles you went
 on to save would it have put in front of you? Use it for three things:
 
 - to check that the ranking beats simple rules;
@@ -9,12 +9,12 @@ on to save would it have put in front of you? Use it for three things:
 
 ## What it needs
 
-- **History.** With FreshRSS, `gazeta sync --backfill-days 90` copies the last 90 days into gazeta's database, where
+- **History.** With FreshRSS, `gazzetta sync --backfill-days 90` copies the last 90 days into gazzetta's database, where
   they stay even after FreshRSS purges them. FreshRSS must still have them: it deletes old articles according to its
   archiving settings. A feed of the collection only carries its latest entries, so its history starts at the first
   sync and grows one day at a time.
 - **Saved links in appletune.** They are the right answers. A saved link counts only if the same article also reached
-  gazeta, from FreshRSS or the feed collection; the report says how many did.
+  gazzetta, from FreshRSS or the feed collection; the report says how many did.
 
 ## How the backtest works
 
@@ -22,7 +22,7 @@ For every day D of the window (by default, the 56 days up to yesterday):
 
 1. **Training cutoff.** The model learns only from what you had saved, starred, liked, disliked or written before
    Monday 00:00 of D's week. One model serves the whole week, and no day ever sees its own answers.
-2. **Pool.** The items that reached gazeta's sources on D, local time, one per canonical URL, minus those already among your
+2. **Pool.** The items that reached gazzetta's sources on D, local time, one per canonical URL, minus those already among your
    examples at the cutoff.
 3. **Right answers.** The items of the pool that you saved to appletune after the cutoff and within `--horizon` days
    (14) of D. Days without any are skipped, because they cannot tell one ranking from another.
@@ -46,12 +46,12 @@ An item's text is the one stored today, which may already be enriched.
 | `knn` | similarity to the saved articles alone |
 | `classifier` | the classifier alone |
 | `combined` | the full score, with your current weights |
-| `gazeta` | the real selection: score, duplicates, variety, feed cap and exploration slot |
+| `gazzetta` | the real selection: score, duplicates, variety, feed cap and exploration slot |
 
 The first three are baselines. If `combined` does not clearly beat `source`, the content of the articles adds little
 on your data.
 
-`gazeta` usually finds a little less than `combined`: variety, the feed cap and the exploration slot trade some
+`gazzetta` usually finds a little less than `combined`: variety, the feed cap and the exploration slot trade some
 immediate relevance for a better mix. Comparing the two shows what that trade costs.
 
 ## Metrics
@@ -66,7 +66,7 @@ Each metric looks at the top k of each day and is averaged over the evaluated da
 | Hit rate | Share of days with at least one right answer in the top k. |
 | Found | Right answers found, over all right answers, summed over the days. |
 
-Watch recall: gazeta shows you k articles out of hundreds, so what matters is how many of those you wanted are among
+Watch recall: gazzetta shows you k articles out of hundreds, so what matters is how many of those you wanted are among
 them. Precision is low by construction when you save one or two articles a day.
 
 The first lines of the report give the ceiling. For example:
@@ -79,7 +79,7 @@ No ranking can recommend a link that never reached your feeds, such as one found
 
 ## Tuning the weights
 
-`gazeta evaluate --tune` tries every combination of these values:
+`gazzetta evaluate --tune` tries every combination of these values:
 
 | Weight | Values |
 |---|---|
@@ -110,8 +110,8 @@ again every few months: your interests and your feeds change.
 ## Choosing the embedding model
 
 ```sh
-gazeta evaluate --model sentence-transformers/paraphrase-multilingual-mpnet-base-v2
-gazeta evaluate --model intfloat/multilingual-e5-large
+gazzetta evaluate --model sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+gazzetta evaluate --model intfloat/multilingual-e5-large
 ```
 
 The first run with a new model downloads it and embeds your whole history, which takes a while on a CPU. The vectors
@@ -121,5 +121,5 @@ Small models are weakest on short texts, such as feeds that only publish headlin
 
 ## After going live
 
-`gazeta profile` reports the real precision: how many of the last 30 days' picks you saved, starred or liked. It
+`gazzetta profile` reports the real precision: how many of the last 30 days' picks you saved, starred or liked. It
 underestimates, because you read more than you save.

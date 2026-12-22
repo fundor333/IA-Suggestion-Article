@@ -1,12 +1,12 @@
 # Configuration
 
-Gazeta reads two TOML files, `config.toml` for the settings and `secrets.toml` for the passwords, and the
-environment. `gazeta init` writes a commented copy of [`config.example.toml`][src/gazeta/data/config.example.toml]
+Gazzetta reads two TOML files, `config.toml` for the settings and `secrets.toml` for the passwords, and the
+environment. `gazzetta init` writes a commented copy of [`config.example.toml`][src/gazzetta/data/config.example.toml]
 for you to edit, and a private `secrets.toml` next to it. Every key is optional and has a default, so the files
 only need what you change.
 
-A third file, `feeds.toml`, holds the [feed collection](#the-feed-collection): feeds that gazeta downloads by itself.
-The `gazeta feeds` commands fill it for you, also from an OPML file.
+A third file, `feeds.toml`, holds the [feed collection](#the-feed-collection): feeds that gazzetta downloads by itself.
+The `gazzetta feeds` commands fill it for you, also from an OPML file.
 
 **Where the articles come from.** FreshRSS, the feed collection, or both: at least one of them must be set up, or
 `sync`, `run` and `doctor` stop with exit code 2 and `No source of articles`. FreshRSS counts as wanted as soon as
@@ -15,27 +15,27 @@ leave both empty and add at least one feed.
 
 ## Where settings come from
 
-**The file.** Gazeta reads the first of:
+**The file.** Gazzetta reads the first of:
 
 1. the `--config`/`-c` option (the file must exist);
-2. the `GAZETA_CONFIG` environment variable;
-3. `~/.config/gazeta/config.toml`.
+2. the `GAZZETTA_CONFIG` environment variable;
+3. `~/.config/gazzetta/config.toml`.
 
 Without `--config`, a missing file is not an error: the defaults and the environment are used.
 
 **The secrets file** is `secrets.toml` in the same folder as the config file, wherever that is:
-`~/.config/gazeta/secrets.toml` by default. It has the same layout as the config file, and its values win over it
+`~/.config/gazzetta/secrets.toml` by default. It has the same layout as the config file, and its values win over it
 table by table: `[freshrss]` can have `url` in one file and `api_password` in the other. It is optional as well. See
 [Secrets](#secrets).
 
-**The environment** wins over both files. The variable name is `GAZETA_` followed by the path of the key in upper
+**The environment** wins over both files. The variable name is `GAZZETTA_` followed by the path of the key in upper
 case, with `__` between levels. Lists and tables are written as JSON:
 
 ```sh
-GAZETA_RANKING__DAILY_COUNT=12
-GAZETA_DELIVERY__WEB__ENABLED=true
-GAZETA_RANKING__WEIGHTS__SRC=0.75
-GAZETA_RANKING__EXCLUDE_FEEDS='["feed/42", "Hacker News"]'
+GAZZETTA_RANKING__DAILY_COUNT=12
+GAZZETTA_DELIVERY__WEB__ENABLED=true
+GAZZETTA_RANKING__WEIGHTS__SRC=0.75
+GAZZETTA_RANKING__EXCLUDE_FEEDS='["feed/42", "Hacker News"]'
 ```
 
 So, from the lowest priority to the highest: the defaults, `config.toml`, `secrets.toml`, the environment.
@@ -57,14 +57,14 @@ bot_token = "..."
 
 | Key | Environment variable | Needed for |
 |---|---|---|
-| `freshrss.api_password` | `GAZETA_FRESHRSS__API_PASSWORD` | everything that talks to FreshRSS. It is the API password from *Profile → API management*, not your login password |
-| `delivery.telegram.bot_token` | `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram channel |
+| `freshrss.api_password` | `GAZZETTA_FRESHRSS__API_PASSWORD` | everything that talks to FreshRSS. It is the API password from *Profile → API management*, not your login password |
+| `delivery.telegram.bot_token` | `GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN` | the Telegram channel |
 
 The file is protected in three ways:
 
-- `gazeta init` writes it from [`secrets.example.toml`][src/gazeta/data/secrets.example.toml] with permissions 600,
+- `gazzetta init` writes it from [`secrets.example.toml`][src/gazzetta/data/secrets.example.toml] with permissions 600,
   so only you can read it, and never overwrites it, not even with `--force`;
-- `gazeta doctor` fails when other users can read it;
+- `gazzetta doctor` fails when other users can read it;
 - git and Docker ignore every file named `secrets.toml`, so one next to a config kept in the repository is neither
   committed nor copied into the image.
 
@@ -75,13 +75,13 @@ file:
 - Docker Compose's `env_file`;
 - the systemd unit's `EnvironmentFile`.
 
-Gazeta keeps secrets as secret values and never writes them to the logs.
+Gazzetta keeps secrets as secret values and never writes them to the logs.
 
 ## Files and folders
 
 | Setting | Default | Holds |
 |---|---|---|
-| `data_dir` | `~/.local/share/gazeta` | `gazeta.sqlite3`, everything gazeta knows (see [storage](architecture.md#storage)) |
+| `data_dir` | `~/.local/share/gazzetta` | `gazzetta.sqlite3`, everything gazzetta knows (see [storage](architecture.md#storage)) |
 | `embedding.cache_dir` | `<data_dir>/models` | the downloaded embedding models |
 | `sources.feeds.file` | `feeds.toml` next to the config file | the [feed collection](#the-feed-collection) |
 | `output_dir` | `<data_dir>/output` | `archive/YYYY-MM-DD.md` from the Markdown channel; `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` from the web channel |
@@ -90,23 +90,23 @@ Gazeta keeps secrets as secret values and never writes them to the logs.
 
 ## The feed collection
 
-The feed collection is a list of feeds that gazeta downloads by itself, in `feeds.toml` next to `config.toml`
-(`~/.config/gazeta/feeds.toml` by default). It has two uses:
+The feed collection is a list of feeds that gazzetta downloads by itself, in `feeds.toml` next to `config.toml`
+(`~/.config/gazzetta/feeds.toml` by default). It has two uses:
 
 - **the only source**, without FreshRSS: import the OPML export of your feed reader and leave `[freshrss]` empty;
 - **next to FreshRSS**, for feeds you want ranked but not in your reader.
 
-At every sync gazeta downloads each feed, and its entries become candidates like the FreshRSS items: same filters, same
+At every sync gazzetta downloads each feed, and its entries become candidates like the FreshRSS items: same filters, same
 score, same channels.
 
-You do not need to edit the file. The [`gazeta feeds`](commands.md#gazeta-feeds) commands manage it:
+You do not need to edit the file. The [`gazzetta feeds`](commands.md#gazzetta-feeds) commands manage it:
 
 ```sh
-gazeta feeds add https://simonwillison.net/          # a site: gazeta finds the feed its page announces
-gazeta feeds add https://example.com/feed.xml -c Tech # a feed, with a category for exclude_categories
-gazeta feeds import subscriptions.opml               # every feed of an OPML file; folders become categories
-gazeta feeds list
-gazeta feeds remove https://example.com/feed.xml
+gazzetta feeds add https://simonwillison.net/          # a site: gazzetta finds the feed its page announces
+gazzetta feeds add https://example.com/feed.xml -c Tech # a feed, with a category for exclude_categories
+gazzetta feeds import subscriptions.opml               # every feed of an OPML file; folders become categories
+gazzetta feeds list
+gazzetta feeds remove https://example.com/feed.xml
 ```
 
 The file is plain TOML, one `[[feed]]` table per feed, and you can edit it by hand too. Only `url` is required:
@@ -127,7 +127,7 @@ A few things to know:
 - The FreshRSS label channel cannot tag these entries, because they are not in FreshRSS. The other channels get them.
   Without FreshRSS, disable that channel.
 - Without FreshRSS there are no stars and no dislike label: positive and negative examples come from appletune,
-  your blogs and `gazeta feedback like/dislike URL`. The negative examples of the classifier are sampled from the
+  your blogs and `gazzetta feedback like/dislike URL`. The negative examples of the classifier are sampled from the
   stored items of the collection. `--backfill-days` has no effect, because a feed only carries its latest entries:
   the history grows one sync at a time.
 - A feed that cannot be downloaded is skipped and counted in the sync report. The sync step fails only when none of
@@ -140,21 +140,21 @@ A few things to know:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `data_dir` | `"~/.local/share/gazeta"` | Database and model cache. |
+| `data_dir` | `"~/.local/share/gazzetta"` | Database and model cache. |
 | `output_dir` | `<data_dir>/output` | Markdown archive and web files. |
 | `locale` | `"it"` | Language of the digests and of the reasons given for each pick: `"it"` or `"en"`. |
 | `timezone` | `"Europe/Rome"` | IANA name. Decides when a day starts and ends. |
 | `log_level` | `"INFO"` | `--verbose` and `--quiet` override it. |
-| `user_agent` | `"gazeta (personal feed recommender)"` | Sent with every HTTP request. |
+| `user_agent` | `"gazzetta (personal feed recommender)"` | Sent with every HTTP request. |
 | `http_timeout` | `20.0` | Seconds per request, except requests to FreshRSS. |
 
 ### `[freshrss]`
 
 | Key | Default | Meaning |
 |---|---|---|
-| `url` | `""` | Base URL of FreshRSS, e.g. `https://rss.example.lan`. Gazeta calls `<url>/api/greader.php`. |
+| `url` | `""` | Base URL of FreshRSS, e.g. `https://rss.example.lan`. Gazzetta calls `<url>/api/greader.php`. |
 | `username` | `""` | Your FreshRSS user. |
-| `api_password` | `""` | Set it in `secrets.toml`, or with `GAZETA_FRESHRSS__API_PASSWORD`. |
+| `api_password` | `""` | Set it in `secrets.toml`, or with `GAZZETTA_FRESHRSS__API_PASSWORD`. |
 | `verify_tls` | `true` | `false` accepts a self-signed certificate. |
 | `timeout` | `30.0` | Seconds per request. |
 | `page_size` | `1000` | Items per API page, from 1 to 10000. |
@@ -163,7 +163,7 @@ FreshRSS only answers once the API is on: tick *Allow API access* in *Settings �
 password in *Profile → API management*.
 
 The whole section is optional when the [feed collection](#the-feed-collection) has feeds: leave `url` and `username`
-empty and gazeta does not contact FreshRSS. Set either of them and FreshRSS becomes required, so a missing password is
+empty and gazzetta does not contact FreshRSS. Set either of them and FreshRSS becomes required, so a missing password is
 reported instead of silently ignored.
 
 ### `[sources]`
@@ -171,8 +171,8 @@ reported instead of silently ignored.
 | Key | Default | Meaning |
 |---|---|---|
 | `starred_weight` | `0.8` | Weight of a FreshRSS star as a positive example. |
-| `like_weight` | `1.0` | Weight of `gazeta feedback like`. |
-| `refresh_blogs_days` | `7` | How often the blogs are read again. `gazeta sync --refresh-blogs` forces it. |
+| `like_weight` | `1.0` | Weight of `gazzetta feedback like`. |
+| `refresh_blogs_days` | `7` | How often the blogs are read again. `gazzetta sync --refresh-blogs` forces it. |
 | `fetch_missing_text` | `true` | Download the page of saved links that have no text. Each URL is tried once, and failures are remembered. |
 
 #### `[sources.feeds]`
@@ -205,7 +205,7 @@ reported instead of silently ignored.
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Read your Ghost posts. |
-| `base_url` | `"https://digitaltearoom.com"` | Ghost site. Gazeta reads `/rss/` and `/sitemap-posts.xml`, and downloads older posts the feed does not carry. |
+| `base_url` | `"https://digitaltearoom.com"` | Ghost site. Gazzetta reads `/rss/` and `/sitemap-posts.xml`, and downloads older posts the feed does not carry. |
 | `weight` | `0.5` | Weight of a post. |
 
 ### `[embedding]`
@@ -222,11 +222,11 @@ reported instead of silently ignored.
 |---|---|---|
 | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 384 dimensions, 0.22 GB | default |
 | `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | 768 dimensions, 1 GB | |
-| `intfloat/multilingual-e5-large` | 1024 dimensions, 2.2 GB | gazeta adds the `passage: ` prefix the model expects |
+| `intfloat/multilingual-e5-large` | 1024 dimensions, 2.2 GB | gazzetta adds the `passage: ` prefix the model expects |
 | `hashing` | no download | Lexical fallback, much less accurate. `hashing-256` sets the dimension. |
 
 Vectors are cached in the database per model and text, so a new model embeds everything once. Compare models with
-`gazeta evaluate --model NAME` before switching (see [evaluation](evaluation.md#choosing-the-embedding-model)).
+`gazzetta evaluate --model NAME` before switching (see [evaluation](evaluation.md#choosing-the-embedding-model)).
 
 ### `[ranking]`
 
@@ -267,7 +267,7 @@ What each knob does is explained in [how it works](how-it-works.md).
 | `neg` | `1.0` | the penalty for resembling a dislike |
 | `boost` | `1.0` | the keyword boosts |
 
-See [the score](how-it-works.md#the-score). `gazeta evaluate --tune` suggests `clf`, `knn`, `src` and `fresh` from
+See [the score](how-it-works.md#the-score). `gazzetta evaluate --tune` suggests `clf`, `knn`, `src` and `fresh` from
 your own history.
 
 #### `[ranking.boost_keywords]`
@@ -293,16 +293,16 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Write `index.html`, `archive/YYYY-MM-DD.html` and `feed.xml` in `output_dir`. |
-| `base_url` | `""` | Public URL where `output_dir` is served. It gives the feed absolute links, and lets gazeta recognise its own feed if you subscribe to it. |
+| `base_url` | `""` | Public URL where `output_dir` is served. It gives the feed absolute links, and lets gazzetta recognise its own feed if you subscribe to it. |
 | `feed_days` | `7` | Days of picks in `feed.xml`. |
-| `title` | `"Gazeta"` | Title of the digest, in every channel. |
+| `title` | `"Gazzetta"` | Title of the digest, in every channel. |
 
 ### `[delivery.freshrss_label]`
 
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Tag the picks in FreshRSS. |
-| `label` | `"Gazeta"` | The label. |
+| `label` | `"Gazzetta"` | The label. |
 | `retention_days` | `7` | At each delivery, the label is removed from picks older than this. |
 
 ### `[delivery.telegram]`
@@ -310,7 +310,7 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Send the digest to a Telegram chat. |
-| `bot_token` | `""` | Set it in `secrets.toml`, or with `GAZETA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
+| `bot_token` | `""` | Set it in `secrets.toml`, or with `GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN`. |
 | `chat_id` | `""` | Your chat with the bot: see [Telegram](deployment.md#telegram). |
 | `api_url` | `"https://api.telegram.org"` | Change it only for a self-hosted Bot API server. |
 
@@ -319,22 +319,22 @@ weights a score goes from 0 to 2.7, so `0.2` is a nudge and `1.0` almost decides
 | Key | Default | Meaning |
 |---|---|---|
 | `dislike_label` | `"Non fa per me"` | FreshRSS label that marks an item as not for you. `""` turns it off. |
-| `dislike_weight` | `2.0` | Weight of a dislike, from the label or from `gazeta feedback dislike`. |
+| `dislike_weight` | `2.0` | Weight of a dislike, from the label or from `gazzetta feedback dislike`. |
 | `implicit_negatives` | `false` | Treat picks you neither saved, starred nor liked as weak negative examples. |
 | `implicit_negative_after_days` | `7` | Days to wait before a pick counts as ignored. |
 | `implicit_negative_weight` | `0.3` | Weight of an ignored pick. |
 
 ## Without appletune or these blogs
 
-The defaults point at the author's own sites. To use gazeta for yourself:
+The defaults point at the author's own sites. To use gazzetta for yourself:
 
 - set `sources.appletune.enabled`, `sources.hugo_blog.enabled` and `sources.ghost_blog.enabled` to `false`, or point
   the blog sources at your own Hugo `search.json` or Ghost site;
-- star the articles you like in FreshRSS, or use `gazeta feedback like URL`. Both are positive examples.
+- star the articles you like in FreshRSS, or use `gazzetta feedback like URL`. Both are positive examples.
 
-The classifier starts once there are at least five positive and five negative examples. Until then gazeta ranks by
-similarity, feed affinity and freshness. `gazeta evaluate` needs appletune, because it checks the ranking against the
+The classifier starts once there are at least five positive and five negative examples. Until then gazzetta ranks by
+similarity, feed affinity and freshness. `gazzetta evaluate` needs appletune, because it checks the ranking against the
 links you saved there.
 
-[src/gazeta/data/config.example.toml]: https://github.com/fundor333/gazeta/blob/main/src/gazeta/data/config.example.toml
-[src/gazeta/data/secrets.example.toml]: https://github.com/fundor333/gazeta/blob/main/src/gazeta/data/secrets.example.toml
+[src/gazzetta/data/config.example.toml]: https://github.com/fundor333/gazzetta/blob/main/src/gazzetta/data/config.example.toml
+[src/gazzetta/data/secrets.example.toml]: https://github.com/fundor333/gazzetta/blob/main/src/gazzetta/data/secrets.example.toml

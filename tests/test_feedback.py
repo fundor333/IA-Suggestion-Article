@@ -5,11 +5,11 @@ import pytest
 import respx
 
 from conftest import FIXTURES, NOW
-from gazeta.feedback import implicit_negatives, pick_precision, record_feedback
-from gazeta.models import ExampleSource, Explanation, Pick, Polarity
-from gazeta.sources.extractor import ArticleExtractor
-from gazeta.storage import Storage
-from gazeta.timeutils import get_zone
+from gazzetta.feedback import implicit_negatives, pick_precision, record_feedback
+from gazzetta.models import ExampleSource, Explanation, Pick, Polarity
+from gazzetta.sources.extractor import ArticleExtractor
+from gazzetta.storage import Storage
+from gazzetta.timeutils import get_zone
 
 ZONE = get_zone("Europe/Rome")
 

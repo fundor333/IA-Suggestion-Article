@@ -1,18 +1,18 @@
 # Commands
 
 ```
-gazeta [--config PATH] [--verbose | --quiet] COMMAND [OPTIONS]
+gazzetta [--config PATH] [--verbose | --quiet] COMMAND [OPTIONS]
 ```
 
 | Global option | Meaning |
 |---|---|
-| `-c`, `--config PATH` | Config file. Default: `$GAZETA_CONFIG`, then `~/.config/gazeta/config.toml`. |
+| `-c`, `--config PATH` | Config file. Default: `$GAZZETTA_CONFIG`, then `~/.config/gazzetta/config.toml`. |
 | `-v`, `--verbose` | Debug logging. |
 | `-q`, `--quiet` | Only warnings and errors. |
 | `--version` | Print the version and exit. |
 
 Results go to standard output, logs and errors to standard error. Every command has `--help`. Dates are written
-`YYYY-MM-DD`, and "today" is the date in the configured `timezone`. From a checkout, use `uv run gazeta …` or the
+`YYYY-MM-DD`, and "today" is the date in the configured `timezone`. From a checkout, use `uv run gazzetta …` or the
 `make` targets.
 
 **Exit codes**, for schedulers and monitoring:
@@ -23,10 +23,10 @@ Results go to standard output, logs and errors to standard error. Every command 
 | `1` | Something partially failed: a source or a channel, nothing to pick or to deliver, a failed `doctor` check. |
 | `2` | Configuration error: an invalid config or feeds file or value, FreshRSS half configured, or no source of articles at all (neither FreshRSS nor a feed collection). |
 
-## `gazeta init`
+## `gazzetta init`
 
 ```
-gazeta init [--force]
+gazzetta init [--force]
 ```
 
 It does four things:
@@ -38,10 +38,10 @@ It does four things:
 - writes an empty feed collection, `feeds.toml`, unless a file is already there;
 - prints the next steps.
 
-## `gazeta doctor`
+## `gazzetta doctor`
 
 ```
-gazeta doctor [--skip-model]
+gazzetta doctor [--skip-model]
 ```
 
 Checks everything and prints `ok`, `fail` or `skip` (feature disabled) for each check. It exits with 1 when a check
@@ -61,10 +61,10 @@ fails.
 | telegram | calls `getMe` with the token; fails when `chat_id` is empty |
 | web | shows where the files go and the public URL |
 
-## `gazeta sync`
+## `gazzetta sync`
 
 ```
-gazeta sync [--backfill-days N] [--refresh-blogs]
+gazzetta sync [--backfill-days N] [--refresh-blogs]
 ```
 
 Copies new data into the local database in five independent steps. A step that fails is reported and the others
@@ -77,22 +77,22 @@ still run.
       so that read and star states stay current.
     - `--backfill-days N` fetches the last N days instead. That history gives the model its negative examples and the
       feed statistics, and it is what `evaluate` replays.
-2. **Feed collection**: every feed of `feeds.toml` (see [`gazeta feeds`](#gazeta-feeds)). A feed that cannot be read
+2. **Feed collection**: every feed of `feeds.toml` (see [`gazzetta feeds`](#gazzetta-feeds)). A feed that cannot be read
    is skipped and counted; the step fails only when none can be read.
 3. **appletune**: the saved links and the blogroll. Saved links without text get their page downloaded
    (`sources.fetch_missing_text`).
 4. **Blogs**: your posts, every `sources.refresh_blogs_days` days, or now with `--refresh-blogs`.
 5. **Feedback**: the optional ignored-pick negatives (`feedback.implicit_negatives`).
 
-Items stay in gazeta's database after FreshRSS purges them. The command prints how many feeds, items, stars, dislikes,
+Items stay in gazzetta's database after FreshRSS purges them. The command prints how many feeds, items, stars, dislikes,
 saved links, blogroll entries, posts, collected feeds and entries, and ignored picks it stored. It exits with 1 when a
 step failed. It exits with 2, before syncing, when there is no source of articles (neither FreshRSS nor a feed
 collection with feeds), or when FreshRSS is only half configured.
 
-## `gazeta recommend`
+## `gazzetta recommend`
 
 ```
-gazeta recommend [--date YYYY-MM-DD] [--count N] [--dry-run] [--scores]
+gazzetta recommend [--date YYYY-MM-DD] [--count N] [--dry-run] [--scores]
 ```
 
 Chooses the picks of the day, today by default, and stores them in place of any picks already stored for that day.
@@ -106,15 +106,15 @@ It prints them with their score and their reasons.
 | `--scores` | Also show each pick's signals: `clf`, `knn`, `src`, `fresh`, `neg`, `boost` (see [the signals](how-it-works.md#the-signals)). |
 
 Picks of other days are never proposed again. The command exits with 1 when nothing could be picked, which usually
-means `gazeta sync` has not run.
+means `gazzetta sync` has not run.
 
 If you choose again a day that was already delivered, `deliver` skips the channels that already succeeded: use
-`gazeta deliver --force` to send the new picks.
+`gazzetta deliver --force` to send the new picks.
 
-## `gazeta deliver`
+## `gazzetta deliver`
 
 ```
-gazeta deliver [--date YYYY-MM-DD] [--channel NAME]... [--force]
+gazzetta deliver [--date YYYY-MM-DD] [--channel NAME]... [--force]
 ```
 
 Sends the stored picks of the day to the enabled channels: `markdown`, `web`, `freshrss_label` and `telegram`.
@@ -133,10 +133,10 @@ It exits with 1 when:
 - no requested channel is enabled;
 - a channel failed.
 
-## `gazeta run`
+## `gazzetta run`
 
 ```
-gazeta run [--skip-sync] [--count N] [--force]
+gazzetta run [--skip-sync] [--count N] [--force]
 ```
 
 The daily job runs three steps:
@@ -157,33 +157,33 @@ a channel that failed is tried again.
 It exits with 1 when a sync step or a channel failed, or when nothing could be picked. It exits with 2 when there is
 no source of articles, or FreshRSS is half configured, unless you pass `--skip-sync`.
 
-## `gazeta feedback`
+## `gazzetta feedback`
 
 ```
-gazeta feedback like URL
-gazeta feedback dislike URL
+gazzetta feedback like URL
+gazzetta feedback dislike URL
 ```
 
 Records an explicit like (weight `sources.like_weight`) or dislike (weight `feedback.dislike_weight`). The text comes
-from FreshRSS when gazeta has the article, otherwise from the page. Liking a URL removes an earlier dislike of it, and
+from FreshRSS when gazzetta has the article, otherwise from the page. Liking a URL removes an earlier dislike of it, and
 the other way round. It exits with 1 for an invalid URL.
 
 You can give the same feedback without the terminal: save the article to appletune, star it in FreshRSS, or tag it
 with the dislike label.
 
-## `gazeta feeds`
+## `gazzetta feeds`
 
 ```
-gazeta feeds add URL [--title TITLE] [--category NAME]... [--no-check]
-gazeta feeds import FILE [--category NAME]... [--check]
-gazeta feeds remove URL_OR_TITLE
-gazeta feeds list
+gazzetta feeds add URL [--title TITLE] [--category NAME]... [--no-check]
+gazzetta feeds import FILE [--category NAME]... [--check]
+gazzetta feeds remove URL_OR_TITLE
+gazzetta feeds list
 ```
 
 Manages the [feed collection](configuration.md#the-feed-collection), `feeds.toml` next to the config file: feeds that
-gazeta downloads by itself at every sync, as the only source or next to FreshRSS.
+gazzetta downloads by itself at every sync, as the only source or next to FreshRSS.
 
-- `add` downloads the URL. If it is an RSS or Atom feed, it is added with its title. If it is a web page, gazeta adds
+- `add` downloads the URL. If it is an RSS or Atom feed, it is added with its title. If it is a web page, gazzetta adds
   the feed the page announces (`<link rel="alternate">`). The URL may omit `https://`.
 - `import` adds every feed of an OPML file, the export format of FreshRSS and most feed readers. The folders a feed
   sits in, and its `category` attribute, become its categories; its `title` (or `text`) becomes its title. Feeds
@@ -207,10 +207,10 @@ gazeta downloads by itself at every sync, as the only source or next to FreshRSS
 error. `import` exits with 1 when the file cannot be read, is not OPML or has no feeds, and with `--check` when some
 feeds were left out. `remove` exits with 1 when no feed matches. A `feeds.toml` that is not valid exits with 2.
 
-## `gazeta evaluate`
+## `gazzetta evaluate`
 
 ```
-gazeta evaluate [--days 56] [--until YYYY-MM-DD] [--k N] [--horizon 14] [--tune] [--model NAME]
+gazzetta evaluate [--days 56] [--until YYYY-MM-DD] [--k N] [--horizon 14] [--tune] [--model NAME]
 ```
 
 Replays the ranking on your history. See [evaluation](evaluation.md).
@@ -226,13 +226,13 @@ Replays the ranking on your history. See [evaluation](evaluation.md).
 
 It exits with 1 when no day of the window has an item you later saved.
 
-## `gazeta profile`
+## `gazzetta profile`
 
 ```
-gazeta profile [--clusters 8] [--days 30]
+gazzetta profile [--clusters 8] [--days 30]
 ```
 
-What gazeta has learned:
+What gazzetta has learned:
 
 - how many FreshRSS items it holds, and from which dates;
 - the labelled examples, by source;

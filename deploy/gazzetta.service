@@ -1,0 +1,21 @@
+# systemd user service: copy to ~/.config/systemd/user/ together with gazzetta.timer.
+#
+#   uv tool install /path/to/gazzetta          # installs ~/.local/bin/gazzetta
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now gazzetta.timer
+#   loginctl enable-linger "$USER"           # run even when you are not logged in
+#
+# Logs: journalctl --user -u gazzetta.service
+[Unit]
+Description=gazzetta: pick the day's articles from FreshRSS and deliver them
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Secrets: gazzetta reads ~/.config/gazzetta/secrets.toml (chmod 600) by itself. Variables in this
+# optional file (GAZZETTA_FRESHRSS__API_PASSWORD, ...) win over it; keep it chmod 600 too.
+EnvironmentFile=-%h/.config/gazzetta/gazzetta.env
+ExecStart=%h/.local/bin/gazzetta run
+TimeoutStartSec=45min
+Nice=10

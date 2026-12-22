@@ -4,11 +4,11 @@ from pathlib import Path
 import pytest
 
 from conftest import NOW, build_settings, populate_history
-from gazeta.config import Settings, WeightsSettings
-from gazeta.embeddings import CachedEmbedder, HashingEmbedder
-from gazeta.evaluation import STRATEGIES, build_cases, evaluate, ranking_metrics, week_start, weights_from
-from gazeta.storage import Storage
-from gazeta.timeutils import get_zone
+from gazzetta.config import Settings, WeightsSettings
+from gazzetta.embeddings import CachedEmbedder, HashingEmbedder
+from gazzetta.evaluation import STRATEGIES, build_cases, evaluate, ranking_metrics, week_start, weights_from
+from gazzetta.storage import Storage
+from gazzetta.timeutils import get_zone
 
 ZONE = get_zone("Europe/Rome")
 LAST_DAY = date(2026, 12, 20)
@@ -67,8 +67,8 @@ def test_backtest_beats_the_baselines(storage: Storage, settings: Settings) -> N
     for strategy in ("source", "knn", "classifier", "combined"):
         assert metrics[strategy].recall > metrics["random"].recall + 0.1, strategy
     # The full selection gives one of the five slots to exploration: still better than chance.
-    assert metrics["gazeta"].recall > metrics["random"].recall
-    assert metrics["gazeta"].hit_rate > metrics["random"].hit_rate
+    assert metrics["gazzetta"].recall > metrics["random"].recall
+    assert metrics["gazzetta"].hit_rate > metrics["random"].hit_rate
 
     tuning = report.tuning
     assert tuning is not None
@@ -92,7 +92,7 @@ def test_without_exploration_the_full_selection_matches_the_ranking(storage: Sto
         k=5,
     )
     metrics = {m.name: m for m in report.metrics}
-    assert metrics["gazeta"].recall >= metrics["combined"].recall - 0.05
+    assert metrics["gazzetta"].recall >= metrics["combined"].recall - 0.05
 
 
 def test_backtest_without_history(storage: Storage, settings: Settings) -> None:

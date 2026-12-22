@@ -1,16 +1,16 @@
-# gazeta with cron (crontab -e). It runs at 05:30, so the day's picks are ready when you start reading.
+# gazzetta with cron (crontab -e). It runs at 05:30, so the day's picks are ready when you start reading.
 #
-# Secrets go in ~/.config/gazeta/secrets.toml (chmod 600), next to config.toml: gazeta reads it by
+# Secrets go in ~/.config/gazzetta/secrets.toml (chmod 600), next to config.toml: gazzetta reads it by
 # itself. To use environment variables instead, prefix the command with
-# `set -a; . "$HOME/.config/gazeta/gazeta.env"; set +a;`.
+# `set -a; . "$HOME/.config/gazzetta/gazzetta.env"; set +a;`.
 #
 # m  h  dom mon dow  command
 
-# Installed with `uv tool install /path/to/gazeta`:
-30 5 * * *  "$HOME/.local/bin/gazeta" -q run >> "$HOME/.local/state/gazeta.log" 2>&1
+# Installed with `uv tool install /path/to/gazzetta`:
+30 5 * * *  "$HOME/.local/bin/gazzetta" -q run >> "$HOME/.local/state/gazzetta.log" 2>&1
 
 # Or from a checkout of the repository:
-# 30 5 * * *  cd "$HOME/gazeta" && /usr/local/bin/uv run --frozen --no-dev --env-file=.env gazeta -q run >> "$HOME/.local/state/gazeta.log" 2>&1
+# 30 5 * * *  cd "$HOME/gazzetta" && /usr/local/bin/uv run --frozen --no-dev --env-file=.env gazzetta -q run >> "$HOME/.local/state/gazzetta.log" 2>&1
 
 # Or with Docker Compose:
-# 30 5 * * *  cd /opt/gazeta && docker compose run --rm gazeta -q run >> /var/log/gazeta.log 2>&1
+# 30 5 * * *  cd /opt/gazzetta && docker compose run --rm gazzetta -q run >> /var/log/gazzetta.log 2>&1

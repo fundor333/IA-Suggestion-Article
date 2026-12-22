@@ -8,11 +8,11 @@ import pytest
 import respx
 
 from conftest import FIXTURES
-from gazeta.models import ExampleSource, Polarity
-from gazeta.sources.appletune import EMPTY_BLOGROLL, fetch_blogroll, fetch_saved_links, parse_saved_link
-from gazeta.sources.extractor import ArticleExtractor
-from gazeta.sources.ghost_blog import fetch_ghost_posts, parse_rss, parse_sitemap
-from gazeta.sources.hugo_blog import fetch_hugo_posts, parse_search_index, section_of
+from gazzetta.models import ExampleSource, Polarity
+from gazzetta.sources.appletune import EMPTY_BLOGROLL, fetch_blogroll, fetch_saved_links, parse_saved_link
+from gazzetta.sources.extractor import ArticleExtractor
+from gazzetta.sources.ghost_blog import fetch_ghost_posts, parse_rss, parse_sitemap
+from gazzetta.sources.hugo_blog import fetch_hugo_posts, parse_search_index, section_of
 
 APPLETUNE = "https://appletune.example.com"
 GHOST = "https://digitaltearoom.com"

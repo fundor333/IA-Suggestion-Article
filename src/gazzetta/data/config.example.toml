@@ -1,0 +1,160 @@
+# gazzetta configuration.
+#
+# Lookup order: --config, then $GAZZETTA_CONFIG, then ~/.config/gazzetta/config.toml.
+# Every key can be overridden by an environment variable: GAZZETTA_ + the path in upper
+# case with "__" between levels, e.g. GAZZETTA_RANKING__DAILY_COUNT=12.
+#
+# Secrets never go in this file. Put them in secrets.toml, in the same folder: it has the
+# same layout, `gazzetta init` writes it readable only by you, and its values win over these.
+# Or set them in the environment, which wins over both files:
+#   GAZZETTA_FRESHRSS__API_PASSWORD           FreshRSS API password (Profile → API management)
+#   GAZZETTA_DELIVERY__TELEGRAM__BOT_TOKEN    Telegram bot token from @BotFather
+
+# Database, embedding cache and downloaded models.
+data_dir = "~/.local/share/gazzetta"
+# Markdown archive, HTML pages and Atom feed (default: <data_dir>/output).
+# output_dir = "/srv/www/gazzetta"
+# Language of the digests: "it" or "en".
+locale = "it"
+timezone = "Europe/Rome"
+log_level = "INFO"
+
+[freshrss]
+# Optional when the feed collection (feeds.toml) has feeds: leave url and username empty to run without
+# FreshRSS. At least one of the two sources is required.
+# Base URL of FreshRSS: gazzetta talks to <url>/api/greader.php.
+# Enable "Allow API access" in Settings → Authentication and set an API password in your profile.
+url = ""
+username = ""
+verify_tls = true
+timeout = 30.0
+page_size = 1000
+
+[sources]
+# Weight of FreshRSS stars and of `gazzetta feedback like` as positive examples.
+starred_weight = 0.8
+like_weight = 1.0
+# The blogs change slowly: re-read them every N days.
+refresh_blogs_days = 7
+# Download the page of saved links that have no text in appletune.
+fetch_missing_text = true
+
+[sources.appletune]
+# Saved links (the "Suggested Reading" of the weeknotes) and blogroll.
+enabled = true
+base_url = "https://appletune.fundor333.com"
+weight = 1.0
+
+[sources.hugo_blog]
+# Your own posts: what you write about is what you care about (lower weight than saved links).
+enabled = true
+search_json_url = "https://fundor333.com/search.json"
+include_sections = ["post", "micro", "now", "photos", "talk"]
+min_chars = 80
+weight = 0.5
+
+[sources.ghost_blog]
+enabled = true
+base_url = "https://digitaltearoom.com"
+weight = 0.5
+
+[sources.feeds]
+# Feeds that gazzetta downloads by itself: the only source without FreshRSS, or extra feeds next to it.
+# Manage them with `gazzetta feeds add URL`, `gazzetta feeds import FILE.opml`, `gazzetta feeds remove URL`
+# and `gazzetta feeds list`.
+enabled = true
+# Empty: feeds.toml next to this file.
+file = ""
+
+[embedding]
+# Local model run by fastembed (ONNX, no GPU needed). Compare alternatives with
+# `gazzetta evaluate --model <name>`:
+#   sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2   384 dims, 0.22 GB (default)
+#   sentence-transformers/paraphrase-multilingual-mpnet-base-v2   768 dims, 1 GB
+#   intfloat/multilingual-e5-large                                1024 dims, 2.2 GB
+# "hashing" is a lexical fallback with no model download (much less accurate).
+model = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+batch_size = 64
+# Characters of title + text embedded per article (the model reads ~128 tokens anyway).
+max_chars = 1500
+
+[ranking]
+daily_count = 10
+# Candidates: items that reached FreshRSS in the last N hours.
+window_hours = 36
+include_read = false
+max_per_feed = 2
+# 1.0 = pure relevance, 0.0 = pure variety.
+mmr_lambda = 0.7
+# Picks reserved to exploration: a good but not top item from a feed not picked yet
+# that day, drawn at random from exploration_ranks (0 to disable).
+exploration_slots = 1
+# Zero-based [start, end) slice of the ranking: [10, 30] means positions 11 to 30.
+exploration_ranks = [10, 30]
+knn_k = 5
+# A saved link counts half after this many days.
+half_life_days = 365
+# Random FreshRSS items used as "not saved" examples, per positive example.
+negative_ratio = 10
+# Items with less text than this (after fetching the page) are not proposed.
+min_text_chars = 200
+# Fetch the full page of the best N candidates that only have an excerpt.
+enrich_top_k = 50
+dedup_threshold = 0.93
+freshness_tau_hours = 24
+dislike_threshold = 0.6
+affinity_prior_strength = 20
+blogroll_bonus = 0.05
+# Feed ids ("feed/42"), feed URLs or exact feed titles never to propose.
+exclude_feeds = []
+exclude_categories = []
+# Article links never to propose, whatever the feed: domains (subdomains included) or URL prefixes,
+# e.g. ["youtube.com", "example.com/sponsored"].
+exclude_links = []
+# Items mentioning any of these words or phrases are never proposed.
+mute_keywords = []
+
+[ranking.weights]
+# Tune them with `gazzetta evaluate --tune` on your own history.
+clf = 1.0
+knn = 1.0
+src = 0.5
+fresh = 0.2
+neg = 1.0
+boost = 1.0
+
+[ranking.boost_keywords]
+# Whole words or phrases and the score they add (negative values demote).
+# "python" = 0.2
+# "indieweb" = 0.2
+# "crypto" = -0.3
+
+[delivery.markdown]
+enabled = true
+
+[delivery.web]
+# Static index.html, one page per day and an Atom feed (feed.xml) in output_dir.
+enabled = false
+# Public URL where output_dir is served (used for absolute links in the feed).
+base_url = ""
+feed_days = 7
+title = "Gazzetta"
+
+[delivery.freshrss_label]
+# Tag the picks in FreshRSS; the label is removed after retention_days.
+enabled = false
+label = "Gazzetta"
+retention_days = 7
+
+[delivery.telegram]
+enabled = false
+chat_id = ""
+
+[feedback]
+# FreshRSS label that marks an item as "not for me".
+dislike_label = "Non fa per me"
+dislike_weight = 2.0
+# Treat picks you neither saved nor starred within N days as weak negatives.
+implicit_negatives = false
+implicit_negative_after_days = 7
+implicit_negative_weight = 0.3

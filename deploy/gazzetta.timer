@@ -1,0 +1,10 @@
+[Unit]
+Description=Run gazzetta every morning at 05:30, so the picks are ready when you start reading
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+# Run at boot if the machine was off at 05:30.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

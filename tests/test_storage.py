@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 
 from conftest import NOW
-from gazeta.models import Example, ExampleSource, Explanation, Feed, Item, Pick
-from gazeta.storage import MIGRATIONS, Storage, explanation_from_json, explanation_to_json
+from gazzetta.models import Example, ExampleSource, Explanation, Feed, Item, Pick
+from gazzetta.storage import MIGRATIONS, Storage, explanation_from_json, explanation_to_json
 
 
 def test_migrations_are_applied_once(tmp_path: Path) -> None:
