@@ -113,6 +113,7 @@ left out when:
 - its feed is in `exclude_feeds`, given by id (`feed/42`), URL or exact title;
 - its feed is gazeta's own `feed.xml`: this happens when the web channel is on and has a `base_url`;
 - its feed belongs to one of the `exclude_categories`, case-insensitive;
+- its link is on a domain, or under a URL prefix, listed in `exclude_links`;
 - it mentions one of the `mute_keywords`, whole words or phrases, case-insensitive.
 
 ## Enrichment

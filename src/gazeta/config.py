@@ -147,6 +147,8 @@ class RankingSettings(_Section):
     exclude_feeds: list[str] = Field(default_factory=list)
     """Feed ids (``feed/42``), feed URLs or exact feed titles to ignore."""
     exclude_categories: list[str] = Field(default_factory=list)
+    exclude_links: list[str] = Field(default_factory=list)
+    """Article links to ignore, whatever the feed: domains (``youtube.com``, subdomains included) or URL prefixes."""
 
     @model_validator(mode="after")
     def _check_ranks(self) -> RankingSettings:

@@ -1,7 +1,7 @@
 """From scored candidates to the daily picks.
 
 1. :func:`filter_items` drops what should never be proposed (already picked or saved,
-   read, muted, from excluded feeds).
+   read, muted, from excluded feeds or excluded links).
 2. :func:`deduplicate` keeps one copy of the same story (same URL or near-identical text).
 3. :func:`mmr_select` balances relevance and variety (Maximal Marginal Relevance) and
    caps the picks per feed.
@@ -21,7 +21,7 @@ import numpy as np
 from gazeta.config import RankingSettings
 from gazeta.models import Feed, Item
 from gazeta.ranking.scoring import Candidate, compile_keywords, keyword_hits
-from gazeta.text import canonicalize_url
+from gazeta.text import canonicalize_url, domain_of
 
 
 def own_feed_url(site_url: str) -> str:
@@ -46,6 +46,47 @@ def resolve_excluded_feeds(feeds: Mapping[str, Feed], excluded: Iterable[str], o
 
 
 @dataclass(frozen=True, slots=True)
+class LinkRules:
+    """Article links never to propose: whole domains and URL prefixes."""
+
+    domains: frozenset[str] = frozenset()
+    prefixes: tuple[str, ...] = ()
+
+    @classmethod
+    def parse(cls, entries: Iterable[str]) -> LinkRules:
+        """Read ``exclude_links``: an entry with a path is a URL prefix, otherwise a domain.
+
+        ``youtube.com`` excludes the domain and its subdomains; ``example.com/sponsored`` or
+        ``https://example.com/sponsored`` excludes that path and everything below it.
+        """
+        domains: set[str] = set()
+        prefixes: list[str] = []
+        for raw in entries:
+            entry = raw.strip()
+            if not entry:
+                continue
+            url = entry if "://" in entry else f"https://{entry}"
+            if "/" in url.split("://", 1)[1].rstrip("/"):
+                prefixes.append(canonicalize_url(url))
+            elif domain := domain_of(url):
+                domains.add(domain)
+        return cls(frozenset(domains), tuple(prefixes))
+
+    def __bool__(self) -> bool:
+        return bool(self.domains or self.prefixes)
+
+    def matches(self, url: str) -> bool:
+        """True when ``url`` is on an excluded domain or under an excluded prefix."""
+        domain = domain_of(url)
+        if any(domain == d or domain.endswith(f".{d}") for d in self.domains):
+            return True
+        canonical = canonicalize_url(url)
+        return any(
+            canonical == prefix or canonical.startswith((f"{prefix}/", f"{prefix}?")) for prefix in self.prefixes
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class FilterRules:
     """What makes an item ineligible."""
 
@@ -57,6 +98,7 @@ class FilterRules:
     feeds: Mapping[str, Feed]
     mute_keywords: Sequence[str]
     include_read: bool
+    excluded_links: LinkRules = LinkRules()
 
 
 def filter_items(items: Iterable[Item], rules: FilterRules) -> list[Item]:
@@ -72,6 +114,8 @@ def filter_items(items: Iterable[Item], rules: FilterRules) -> list[Item]:
         if item.is_read and not rules.include_read:
             continue
         if item.feed_id in rules.excluded_feed_ids:
+            continue
+        if rules.excluded_links and rules.excluded_links.matches(item.url):
             continue
         feed = rules.feeds.get(item.feed_id)
         if feed is not None and excluded_categories & {c.casefold() for c in feed.categories}:

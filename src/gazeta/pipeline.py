@@ -28,7 +28,14 @@ from gazeta.models import Example, ExampleSource, Item, Pick, Polarity
 from gazeta.profile import InterestModel, build_interest_model, item_text
 from gazeta.ranking.explain import explain
 from gazeta.ranking.scoring import Candidate, score_items
-from gazeta.ranking.selection import FilterRules, day_seed, filter_items, resolve_excluded_feeds, select_picks
+from gazeta.ranking.selection import (
+    FilterRules,
+    LinkRules,
+    day_seed,
+    filter_items,
+    resolve_excluded_feeds,
+    select_picks,
+)
 from gazeta.sources.appletune import EMPTY_BLOGROLL, Blogroll, fetch_blogroll, fetch_saved_links
 from gazeta.sources.extractor import ArticleExtractor
 from gazeta.sources.freshrss import (
@@ -339,6 +346,7 @@ class Gazeta:
             known_urls={e.canonical_url for e in self.storage.examples()},
             excluded_feed_ids=resolve_excluded_feeds(feeds, ranking.exclude_feeds, own_site),
             excluded_categories=ranking.exclude_categories,
+            excluded_links=LinkRules.parse(ranking.exclude_links),
             feeds=feeds,
             mute_keywords=ranking.mute_keywords,
             include_read=ranking.include_read,

@@ -22,6 +22,7 @@ from gazeta.ranking.explain import explain
 from gazeta.ranking.scoring import Candidate, compile_keywords, freshness, keyword_hits, percentile_ranks, score_items
 from gazeta.ranking.selection import (
     FilterRules,
+    LinkRules,
     day_seed,
     deduplicate,
     filter_items,
@@ -257,6 +258,7 @@ def test_filter_items(make_item) -> None:
     excluded = make_item("excluded", "x", feed_id="feed/bad")
     category = make_item("category", "x", feed_id="feed/cat")
     muted = make_item("Crypto news", "x")
+    link = make_item("link", "x", url="https://m.youtube.com/watch?v=1")
     empty = make_item("", "", url="https://e.example/1")
     empty.title = ""
     rules = FilterRules(
@@ -267,10 +269,27 @@ def test_filter_items(make_item) -> None:
         feeds=feeds,
         mute_keywords=["crypto"],
         include_read=False,
+        excluded_links=LinkRules.parse(["youtube.com"]),
     )
-    items = [keep, picked, known, read, excluded, category, muted, empty]
+    items = [keep, picked, known, read, excluded, category, muted, link, empty]
     assert [i.title for i in filter_items(items, rules)] == ["keep"]
     assert "read" in [i.title for i in filter_items(items, replace(rules, include_read=True))]
+
+
+def test_link_rules() -> None:
+    rules = LinkRules.parse(["www.YouTube.com", " ", "example.com/sponsored/", "http://news.test/ads?x=1"])
+    assert rules.domains == {"youtube.com"}
+    assert rules.prefixes == ("https://example.com/sponsored", "https://news.test/ads?x=1")
+    assert rules.matches("https://youtube.com/watch?v=1")
+    assert rules.matches("https://music.youtube.com/x")
+    assert not rules.matches("https://notyoutube.com/x")
+    assert rules.matches("http://www.example.com/sponsored/")
+    assert rules.matches("https://example.com/sponsored/post-1?utm_source=rss")
+    assert not rules.matches("https://example.com/sponsored-by-nobody")
+    assert not rules.matches("https://example.com/")
+    assert rules.matches("https://news.test/ads?x=1")
+    assert not LinkRules.parse([])
+    assert LinkRules.parse(["https://example.com/"]).domains == {"example.com"}
 
 
 def test_deduplicate_keeps_the_best_copy(make_item) -> None:

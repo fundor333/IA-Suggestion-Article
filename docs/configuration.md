@@ -187,6 +187,7 @@ What each knob does is explained in [how it works](how-it-works.md).
 | `blogroll_bonus` | `0.05` | Added to the save rate of the feeds in your blogroll. |
 | `exclude_feeds` | `[]` | Feed ids (`feed/42`), feed URLs or exact feed titles never to propose. |
 | `exclude_categories` | `[]` | FreshRSS categories never to propose (case-insensitive). |
+| `exclude_links` | `[]` | Article links never to propose, whatever the feed. `"youtube.com"` excludes a domain and its subdomains; an entry with a path, such as `"example.com/sponsored"`, excludes that path and everything below it. |
 | `mute_keywords` | `[]` | Items that mention any of these words or phrases are never proposed (whole words, case-insensitive). |
 
 #### `[ranking.weights]`

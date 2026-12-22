@@ -98,6 +98,9 @@ blogroll_bonus = 0.05
 # Feed ids ("feed/42"), feed URLs or exact feed titles never to propose.
 exclude_feeds = []
 exclude_categories = []
+# Article links never to propose, whatever the feed: domains (subdomains included) or URL prefixes,
+# e.g. ["youtube.com", "example.com/sponsored"].
+exclude_links = []
 # Items mentioning any of these words or phrases are never proposed.
 mute_keywords = []
 
