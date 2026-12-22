@@ -16,7 +16,7 @@ from gazeta.config import ConfigurationError
 from gazeta.delivery.base import DeliveryError
 from gazeta.delivery.telegram import TelegramDeliverer
 from gazeta.embeddings import build_embedder
-from gazeta.pipeline import Gazeta
+from gazeta.pipeline import FRESHRSS_INCOMPLETE, Gazeta
 from gazeta.sources.freshrss import FreshRSSError
 from gazeta.sources.ghost_blog import parse_rss
 
@@ -105,9 +105,16 @@ class Doctor:
         return f"{path}, readable only by you"
 
     def _freshrss(self) -> str | None:
+        if not self.settings.freshrss.in_use:
+            if self.settings.delivery.freshrss_label.enabled:
+                msg = "delivery.freshrss_label is enabled, but FreshRSS is not configured"
+                raise ConfigurationError(msg)
+            problem = self.app.source_problem()
+            if problem:
+                raise ConfigurationError(problem)
+            return None  # the feed collection is the only source
         if not self.settings.freshrss.configured:
-            msg = "set freshrss.url and freshrss.username, and freshrss.api_password in secrets.toml"
-            raise ConfigurationError(msg)
+            raise ConfigurationError(FRESHRSS_INCOMPLETE)
         feeds = self.app.freshrss().subscriptions()
         return f"logged in, {len(feeds)} subscriptions"
 

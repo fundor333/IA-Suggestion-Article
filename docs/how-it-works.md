@@ -7,8 +7,8 @@ which setting controls each step. Settings are in [configuration](configuration.
 sync ─► candidates ─► model ─► score ─► enrich ─► select ─► explain ─► deliver
 ```
 
-1. **Sync** copies new FreshRSS items, the entries of your [feed collection](configuration.md#the-feed-collection)
-   and your feedback into the local database (see [`gazeta sync`](commands.md#gazeta-sync)).
+1. **Sync** copies new FreshRSS items and the entries of your [feed collection](configuration.md#the-feed-collection),
+   one or both, and your feedback into the local database (see [`gazeta sync`](commands.md#gazeta-sync)).
 2. **Candidates** are the items of the last `window_hours` that you may want to read.
 3. **The model** is trained from scratch on every signal you gave before now. It takes seconds, because the vectors
    are cached.
@@ -40,12 +40,12 @@ With the default half-life of 365 days, a link saved a year ago counts half as m
 URL comes from several sources, saved and starred for instance, only the heaviest counts.
 
 **Text.** Examples and candidates become the same kind of text: the title followed by the beginning of the body,
-`embedding.max_chars` characters in all. A saved article may also be in FreshRSS with at least `min_text_chars`
-characters. In that case gazeta uses the FreshRSS text, so that saved articles and candidates are compared on equal
+`embedding.max_chars` characters in all. A saved article may also be among the stored items, from FreshRSS or the
+feed collection, with at least `min_text_chars` characters. In that case gazeta uses that text, so that saved articles and candidates are compared on equal
 terms.
 
 **Negatives.** The classifier also needs examples of what you do not save. Gazeta draws `negative_ratio` random
-FreshRSS items per positive example. The items are older than the training moment and carry none of your labels, and
+stored items (from FreshRSS or the feed collection) per positive example. The items are older than the training moment and carry none of your labels, and
 each weighs 1. It then adds the explicit dislikes and, when enabled, the ignored picks. A few of the random items
 would have interested you, and the classifier tolerates that noise. The draw is seeded with the date, so the same day
 always gives the same model.
@@ -70,8 +70,8 @@ From the vectors and your examples, each candidate gets six signals, which `gaze
 
 ### Feed affinity
 
-Every article you saved, starred or liked counts for the feed of the same article in FreshRSS. If FreshRSS never had
-the article, it counts for the feed whose site has the same domain, when exactly one feed does. Your own posts do not
+Every article you saved, starred or liked counts for the feed of the same article among the stored items. If no feed
+brought the article, it counts for the feed whose site has the same domain, when exactly one feed does. Your own posts do not
 count for any feed. The rate is
 then smoothed:
 
@@ -181,7 +181,7 @@ Every pick carries its reasons, in every channel, in the `locale` language (Ital
 Gazeta has no buttons: it learns from what you already do.
 
 - Save an article to appletune, which also puts it in your weeknotes.
-- Star it in FreshRSS.
+- Star it in FreshRSS, if you use it.
 - Tag it with the `feedback.dislike_label` label in FreshRSS.
 - Or run `gazeta feedback like URL` and `gazeta feedback dislike URL`.
 

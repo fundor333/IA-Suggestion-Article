@@ -7,7 +7,7 @@ cli.py              Typer commands, Rich output, exit codes
    │
 pipeline.py         Gazeta: the use cases (sync, recommend, deliver, run)
    │
-   ├── sources/       FreshRSS, appletune, Hugo and Ghost blogs, page extraction
+   ├── sources/       FreshRSS, the feed collection, appletune, Hugo and Ghost blogs, page extraction
    ├── profile.py     the interest model
    ├── ranking/       scoring, selection, explanations
    ├── delivery/      channels and their templates
@@ -38,7 +38,7 @@ tests replace them with fakes. The domain objects in `models.py` are plain datac
 | `sources/freshrss.py` | Google Reader API client. |
 | `sources/appletune.py` | Saved links and blogroll. |
 | `sources/hugo_blog.py`, `sources/ghost_blog.py` | The owner's posts. |
-| `sources/feed_collection.py` | `feeds.toml`: reading and writing it, feed discovery, entries turned into items. |
+| `sources/feed_collection.py` | `feeds.toml`: reading and writing it, OPML import, feed discovery, entries turned into items. |
 | `sources/extractor.py` | Polite page download and text extraction with trafilatura. |
 | `profile.py` | Example weights, sampled negatives, classifier, nearest neighbours, feed affinity. |
 | `ranking/scoring.py` | The signals and the score. |
@@ -62,8 +62,8 @@ append a migration; never edit one that has been released.
 
 | Table | Content |
 |---|---|
-| `feeds` | FreshRSS subscriptions: id, title, feed and site URLs, categories. |
-| `items` | Every FreshRSS item gazeta has seen, kept after FreshRSS purges it. For each: URL and canonical URL, title, text (enriched text included), read and star state, labels, whether the page can be extracted. |
+| `feeds` | FreshRSS subscriptions and the feeds of the collection (ids starting with `gazeta:feed/`): id, title, feed and site URLs, categories. |
+| `items` | Every item gazeta has seen, from FreshRSS or the collection (ids starting with `gazeta:item/`), kept after FreshRSS purges it. For each: URL and canonical URL, title, text (enriched text included), read and star state, labels, whether the page can be extracted. |
 | `examples` | Labelled examples, one per source and canonical URL: polarity, text, date of the signal. |
 | `embeddings` | The vector cache, keyed by the SHA-256 of model and text. |
 | `picks` | The picks of each day, with score and explanation (JSON). |
@@ -75,7 +75,8 @@ Times are stored as UTC ISO 8601 strings, and "today" is computed in the configu
 ## A daily run
 
 1. **`Gazeta.sync`**:
-    - FreshRSS subscriptions and reading-list items go to `feeds` and `items`;
+    - FreshRSS subscriptions and reading-list items go to `feeds` and `items`, when FreshRSS is configured;
+    - the feeds of `feeds.toml` are downloaded, and they and their entries go to `feeds` and `items` too;
     - the starred stream and the dislike label are mirrored into `examples`, so removing a star removes the example;
     - appletune's saved links go to `examples`, and the blogroll to `state`;
     - once a week, your posts go to `examples`;
@@ -118,6 +119,11 @@ the results.
   construction.
 - **Determinism.** Seeds derived from the date: the same data on the same day gives the same picks, and tests are
   reproducible.
+- **Two possible sources, at least one required.** FreshRSS brings read and star state, labels and a long history;
+  the feed collection needs nothing but the feeds. `Gazeta.source_problem()` decides whether gazeta has something to
+  read: FreshRSS is wanted as soon as `freshrss.url` or `freshrss.username` is set, otherwise the collection must have
+  at least one feed. `sync`, `run` and `doctor` stop on it with exit code 2. Collected items get ids of their own, so
+  the FreshRSS label channel can leave them out.
 - **Failures stay local.** A failing source or channel is reported, the others still run, and exit code 1 tells the
   scheduler.
 - **Secrets.** They come from `secrets.toml`, kept apart from the config so that the config can be shared or

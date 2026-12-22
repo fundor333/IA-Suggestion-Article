@@ -42,7 +42,11 @@ class _Section(BaseModel):
 
 
 class FreshRSSSettings(_Section):
-    """Connection to the FreshRSS Google Reader API."""
+    """Connection to the FreshRSS Google Reader API.
+
+    FreshRSS is optional when the feed collection (``feeds.toml``) has feeds: leave ``url``
+    and ``username`` empty to run on the collection alone.
+    """
 
     url: str = ""
     """Base URL of the FreshRSS instance, e.g. ``https://rss.example.lan``."""
@@ -52,6 +56,11 @@ class FreshRSSSettings(_Section):
     verify_tls: bool = True
     timeout: float = 30.0
     page_size: int = Field(default=1000, ge=1, le=10000)
+
+    @property
+    def in_use(self) -> bool:
+        """True when FreshRSS is meant to be used: its URL or user name is set."""
+        return bool(self.url or self.username)
 
     @property
     def configured(self) -> bool:

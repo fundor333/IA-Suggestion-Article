@@ -2,7 +2,8 @@
 
 Gazeta is a command that runs once a day and exits. It needs:
 
-- network access to your FreshRSS;
+- network access to its sources of articles: your FreshRSS, the feeds of the
+  [feed collection](configuration.md#the-feed-collection), or both;
 - about 0.5 GB of disk;
 - no GPU.
 
@@ -47,7 +48,7 @@ Three things to know with Docker:
 ## Secrets
 
 `gazeta init` creates `~/.config/gazeta/secrets.toml`, readable only by you. Write the FreshRSS API password in it
-and, if you use Telegram, the bot token:
+(if you use FreshRSS) and, if you use Telegram, the bot token:
 
 ```toml
 # ~/.config/gazeta/secrets.toml
@@ -153,9 +154,9 @@ The digest is split into as few messages as Telegram's 4096-character limit allo
 - **Backups.** Everything that matters is in `data_dir/gazeta.sqlite3`. Back it up with
   `sqlite3 gazeta.sqlite3 ".backup gazeta-backup.sqlite3"`, or copy it while gazeta is not running. The `models/`
   folder can be downloaded again.
-- **Disk.** The database grows with your FreshRSS history, because items are never deleted, and with the vectors of
+- **Disk.** The database grows with the items of your sources, because items are never deleted, and with the vectors of
   every model you try.
-- **Moving.** Copy the database and the config file to the new host.
+- **Moving.** Copy the database and the config folder (`config.toml`, `secrets.toml`, `feeds.toml`) to the new host.
 
 ## Troubleshooting
 
@@ -164,7 +165,10 @@ Start with `gazeta doctor`, then rerun the failing command with `-v` for debug l
 | Symptom | What to check |
 |---|---|
 | `FreshRSS refused the login` | API access is enabled in FreshRSS. `freshrss.api_password` in `secrets.toml` (or `GAZETA_FRESHRSS__API_PASSWORD`) is the API password, not the login one. `freshrss.username` is right. |
-| `FreshRSS is not configured` (exit 2) | `freshrss.url`, `freshrss.username` and the password variable are all set where gazeta runs. Cron and systemd do not read your shell profile. |
+| `FreshRSS is not configured` (exit 2) | You set `freshrss.url` or `freshrss.username`, so gazeta wants FreshRSS: `freshrss.url`, `freshrss.username` and the password must all be set where gazeta runs. Cron and systemd do not read your shell profile. To run on the feed collection alone, leave both empty. |
+| `No source of articles` (exit 2) | Neither FreshRSS nor the feed collection is set up. Configure FreshRSS, or add feeds with `gazeta feeds add URL` or `gazeta feeds import FILE`. Check that `feeds.toml` is the file gazeta reads: `gazeta feeds list` prints its path. |
+| `feed collection: none of the N feeds could be read` | Every feed of `feeds.toml` failed to download or is not RSS/Atom. Run `gazeta -v sync` to see each error. |
+| `freshrss` fails in doctor with `delivery.freshrss_label is enabled` | The FreshRSS label channel needs FreshRSS. Disable it when you run on the feed collection alone. |
 | TLS errors with a self-signed certificate | Set `freshrss.verify_tls = false`. |
 | `No candidate items … run gazeta sync first?` | The sync ran and fetched items. Check `window_hours` and `timezone`. |
 | `No picks` | Everything was filtered out: items already read (`include_read`), excluded feeds, or text shorter than `min_text_chars`. |

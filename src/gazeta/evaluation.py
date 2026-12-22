@@ -149,7 +149,7 @@ def build_cases(
 
     Returns:
         The cases, the number of links saved during the window and how many of those
-        exist in FreshRSS at all (the ceiling of what any ranking can find).
+        exist among the stored items at all (the ceiling of what any ranking can find).
     """
     saved_at: dict[str, datetime] = {}
     for example in storage.examples(sources=[ExampleSource.LINKSAVED]):

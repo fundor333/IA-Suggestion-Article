@@ -59,6 +59,14 @@ STATE_BLOGROLL = "appletune.blogroll"
 STATE_BLOGS_REFRESH = "blogs.last_refresh"
 STATE_UNEXTRACTABLE = "linksaved.unextractable"
 
+FRESHRSS_INCOMPLETE = (
+    "FreshRSS is not configured: set freshrss.url and freshrss.username, and freshrss.api_password in secrets.toml"
+)
+NO_SOURCE = (
+    "No source of articles: configure FreshRSS (freshrss.url and freshrss.username, and freshrss.api_password in "
+    "secrets.toml), or add feeds to the collection with `gazeta feeds add URL` or `gazeta feeds import FILE`"
+)
+
 _UPSERT_BATCH = 1000
 # Errors that a source may raise without stopping the others.
 SOURCE_ERRORS = (httpx.HTTPError, FreshRSSError, ConfigurationError, ValueError, KeyError)
@@ -152,11 +160,7 @@ class Gazeta:
         if self._freshrss is None:
             config = self.settings.freshrss
             if not config.configured:
-                msg = (
-                    "FreshRSS is not configured: set freshrss.url and freshrss.username, "
-                    "and freshrss.api_password in secrets.toml"
-                )
-                raise ConfigurationError(msg)
+                raise ConfigurationError(FRESHRSS_INCOMPLETE)
             http = make_http_client(
                 user_agent=self.settings.user_agent, timeout=config.timeout, verify=config.verify_tls
             )
@@ -200,7 +204,25 @@ class Gazeta:
                 report.errors.append(f"{name}: {exc}")
         return report
 
+    def source_problem(self) -> str | None:
+        """Why gazeta has nothing to read articles from, or None.
+
+        FreshRSS and the feed collection can each be the main source, or both together, but at
+        least one is needed: FreshRSS fully configured, or a collection with at least one feed.
+        """
+        if self._freshrss is not None:  # a client was handed over
+            return None
+        if self.settings.freshrss.in_use:
+            return None if self.settings.freshrss.configured else FRESHRSS_INCOMPLETE
+        collection = self.feed_collection()
+        return None if collection is not None and collection.feeds else NO_SOURCE
+
     def _sync_freshrss(self, report: SyncReport, *, backfill_days: int | None, now: datetime) -> None:
+        if not self.settings.freshrss.in_use and self._freshrss is None:
+            problem = self.source_problem()
+            if problem:
+                raise ConfigurationError(problem)
+            return  # the feed collection is the only source
         client = self.freshrss()
         feeds = client.subscriptions()
         report.counts["feeds"] = self.storage.upsert_feeds(feeds, now)
@@ -244,7 +266,7 @@ class Gazeta:
                 logger.warning("Feed %s skipped: %s", collected.url, exc)
                 failed.append(collected.url)
                 continue
-            feeds.append(collected.as_feed(fetched.title))
+            feeds.append(collected.as_feed(fetched.title, fetched.site_url))
             items.extend(fetched.items)
         if feeds:
             report.counts["collection_feeds"] = self.storage.upsert_feeds(feeds, now)

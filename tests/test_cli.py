@@ -108,9 +108,11 @@ def test_invalid_config_exits_with_2(tmp_path: Path) -> None:
     assert invoke("--config", str(tmp_path / "missing.toml"), "recommend").exit_code == EXIT_CONFIG
 
 
-def test_sync_requires_freshrss(config: Path) -> None:
+def test_sync_requires_a_source(config: Path) -> None:
     result = invoke("--config", str(config), "sync")
     assert result.exit_code == EXIT_CONFIG
+    assert "No source of articles" in result.output
+    assert invoke("--config", str(config), "run").exit_code == EXIT_CONFIG
 
 
 def test_recommend_dry_run_then_deliver(populated: Path) -> None:

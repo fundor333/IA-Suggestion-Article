@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 from conftest import NOW, build_settings
 from gazeta.cli import EXIT_CONFIG, EXIT_PARTIAL, app
 from gazeta.config import ConfigFileError
-from gazeta.pipeline import Gazeta
+from gazeta.pipeline import FRESHRSS_INCOMPLETE, NO_SOURCE, Gazeta
 from gazeta.sources.feed_collection import (
     FEED_ID_PREFIX,
     HEADER,
@@ -152,12 +152,13 @@ def test_sync_reads_the_collection(tmp_path: Path) -> None:
         router.get("https://small.test/feed.xml").respond(text=RSS)
         router.get("https://broken.test/feed").respond(404)
         report = gazeta.sync(now=NOW)
-        assert [e.split(":")[0] for e in report.errors] == ["freshrss"]  # FreshRSS is not configured
+        assert report.errors == []  # the collection is enough: FreshRSS is not needed
         assert report.counts["collection_feeds"] == 1
         assert report.counts["collection_items"] == 4
         assert report.counts["collection_failed"] == 1
         feed = gazeta.storage.feeds()[CollectedFeed(url="https://small.test/feed.xml").id]
         assert feed.title == "Small Blog"
+        assert feed.html_url == "https://small.test/"  # for feed affinity by domain
         candidates = gazeta.candidate_items(NOW.date(), NOW + timedelta(minutes=1))  # recommend runs after sync
     assert sorted(item.title for item in candidates) == ["Future post", "Recent post", "Undated post"]
 
@@ -319,3 +320,49 @@ def test_feeds_import_with_check(tmp_path: Path) -> None:
     assert "gone.test" in output
     feeds = FeedCollection.load(tmp_path / "feeds.toml").feeds
     assert [(f.url, f.title) for f in feeds] == [("https://small.test/feed.xml", "Small Blog")]  # title from the feed
+
+
+# ---------------------------------------------------------------------------- FreshRSS or the collection
+def test_the_collection_can_be_the_only_source(tmp_path: Path) -> None:
+    settings = build_settings(tmp_path, sources={"feeds": {"file": str(tmp_path / "feeds.toml")}})
+    with Gazeta(settings, http=httpx.Client()) as gazeta:
+        assert gazeta.source_problem() == NO_SOURCE
+        write_collection(tmp_path / "feeds.toml", "https://small.test/feed.xml")
+        assert gazeta.source_problem() is None
+        with respx.mock() as router:
+            router.get("https://small.test/feed.xml").respond(text=RSS)
+            report = gazeta.sync(now=NOW)
+    assert report.errors == []
+    assert report.counts["collection_items"] == 4
+    assert "items" not in report.counts  # FreshRSS was not used
+
+
+def test_freshrss_half_configured_is_an_error(tmp_path: Path) -> None:
+    settings = build_settings(
+        tmp_path,
+        freshrss={"url": "https://rss.test"},
+        sources={"feeds": {"file": str(tmp_path / "feeds.toml")}},
+    )
+    write_collection(tmp_path / "feeds.toml", "https://small.test/feed.xml")
+    with Gazeta(settings, http=httpx.Client()) as gazeta:
+        assert gazeta.source_problem() == FRESHRSS_INCOMPLETE
+
+
+def test_cli_sync_and_doctor_with_the_collection_only(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f'data_dir = "{tmp_path / "data"}"\n[sources.appletune]\nenabled = false\n'
+        "[sources.hugo_blog]\nenabled = false\n[sources.ghost_blog]\nenabled = false\n",
+        encoding="utf-8",
+    )
+    nothing = invoke("--config", str(config), "sync")
+    assert nothing.exit_code == EXIT_CONFIG
+    assert "No source of articles" in nothing.output
+    write_collection(tmp_path / "feeds.toml", "https://small.test/feed.xml")
+    with respx.mock() as router:
+        router.get("https://small.test/feed.xml").respond(text=RSS)
+        result = invoke("--config", str(config), "sync")
+    assert result.exit_code == 0, result.output
+    assert "collection_items" in result.output
+    doctor = invoke("--config", str(config), "doctor", "--skip-model")
+    assert doctor.exit_code == 0, doctor.output

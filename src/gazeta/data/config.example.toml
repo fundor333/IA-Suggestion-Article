@@ -20,6 +20,8 @@ timezone = "Europe/Rome"
 log_level = "INFO"
 
 [freshrss]
+# Optional when the feed collection (feeds.toml) has feeds: leave url and username empty to run without
+# FreshRSS. At least one of the two sources is required.
 # Base URL of FreshRSS: gazeta talks to <url>/api/greader.php.
 # Enable "Allow API access" in Settings → Authentication and set an API password in your profile.
 url = ""
@@ -57,8 +59,9 @@ base_url = "https://digitaltearoom.com"
 weight = 0.5
 
 [sources.feeds]
-# Feeds that gazeta downloads by itself, besides FreshRSS, ranked like the FreshRSS items.
-# Manage them with `gazeta feeds add URL`, `gazeta feeds remove URL` and `gazeta feeds list`.
+# Feeds that gazeta downloads by itself: the only source without FreshRSS, or extra feeds next to it.
+# Manage them with `gazeta feeds add URL`, `gazeta feeds import FILE.opml`, `gazeta feeds remove URL`
+# and `gazeta feeds list`.
 enabled = true
 # Empty: feeds.toml next to this file.
 file = ""

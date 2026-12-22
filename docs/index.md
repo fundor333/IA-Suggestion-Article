@@ -1,7 +1,7 @@
 # Gazeta
 
-Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/) and picks, every morning, the handful of
-articles you are most likely to want to read. It learns what you like from what you already did:
+Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/), or a list of feeds of your own, or both,
+and picks, every morning, the handful of articles you are most likely to want to read. It learns what you like from what you already did:
 
 - the links you saved for your weeknotes;
 - the posts you wrote;
@@ -21,6 +21,7 @@ The name comes from the *gazeta*, the Venetian coin that bought the first news s
 ```
 05:30  gazeta run
   1. sync     FreshRSS (new items, subscriptions, stars, dislike label),
+              your feed collection (feeds.toml),
               appletune (saved links, blogroll), your blogs (weekly)
   2. embed    title + start of the text → multilingual embedding (fastembed/ONNX),
               cached in SQLite
@@ -46,8 +47,10 @@ Every step, with the formulas and the setting behind it, is in [How it works](ho
 You need:
 
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/);
-- FreshRSS with API access enabled: *Settings → Authentication → Allow API access*, then set an *API password* in
-  *Profile*;
+- a source of articles, at least one of:
+    - FreshRSS with API access enabled: *Settings → Authentication → Allow API access*, then set an *API password*
+      in *Profile*;
+    - your own list of feeds, the [feed collection](configuration.md#the-feed-collection);
 - about 0.5 GB of disk for the model and the database, and no GPU.
 
 Install the command and write the config file:
@@ -55,15 +58,21 @@ Install the command and write the config file:
 ```sh
 git clone https://github.com/fundor333/gazeta.git && cd gazeta
 uv tool install .   # puts the `gazeta` command in ~/.local/bin
-gazeta init         # writes config.toml and secrets.toml in ~/.config/gazeta/
+gazeta init         # writes config.toml, secrets.toml and feeds.toml in ~/.config/gazeta/
 ```
 
-Set at least `freshrss.url` and `freshrss.username` in `config.toml`, and the API password in `secrets.toml`, which
-only you can read. Then:
+Then give gazeta a source of articles, or both:
+
+- **FreshRSS**: set `freshrss.url` and `freshrss.username` in `config.toml`, and the API password in `secrets.toml`,
+  which only you can read;
+- **your own feeds**: `gazeta feeds import subscriptions.opml` (the export of any feed reader) or
+  `gazeta feeds add URL`, and leave FreshRSS unset.
+
+Then:
 
 ```sh
 gazeta doctor                    # check login, sources, model and channels
-gazeta sync --backfill-days 90   # history, to learn from and to evaluate
+gazeta sync --backfill-days 90   # FreshRSS history, to learn from and to evaluate
 gazeta evaluate --tune           # how good is the ranking on your past weeks?
 gazeta recommend --dry-run       # today's picks and their reasons, not stored
 ```
@@ -124,6 +133,7 @@ cron or Docker.
 All data stays in one SQLite file, by default `~/.local/share/gazeta/gazeta.sqlite3`. Gazeta only talks to:
 
 - your FreshRSS and appletune;
+- the feeds of your collection;
 - your two blogs;
 - the pages of the articles it reads;
 - Hugging Face, once, to download the embedding model;

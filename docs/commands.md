@@ -21,7 +21,7 @@ Results go to standard output, logs and errors to standard error. Every command 
 |---|---|
 | `0` | Everything went fine. |
 | `1` | Something partially failed: a source or a channel, nothing to pick or to deliver, a failed `doctor` check. |
-| `2` | Configuration error: an invalid config file or value, or FreshRSS not configured. |
+| `2` | Configuration error: an invalid config or feeds file or value, FreshRSS half configured, or no source of articles at all (neither FreshRSS nor a feed collection). |
 
 ## `gazeta init`
 
@@ -52,7 +52,7 @@ fails.
 | data folder, output folder | creates them if needed and writes a test file |
 | database | opens it, applying migrations; shows the schema version, the number of items and the newest one |
 | secrets file | `secrets.toml` next to the config: fails when other users can read it, and is fine when it is missing |
-| freshrss | logs in and counts the subscriptions |
+| freshrss | logs in and counts the subscriptions. `skip` when FreshRSS is not set up and the feed collection has feeds; fails when neither source is set up, or when the FreshRSS label channel is on without FreshRSS |
 | appletune | reads the blogroll |
 | fundor333.com | reads `search.json` |
 | ghost blog | reads the RSS feed |
@@ -70,7 +70,8 @@ gazeta sync [--backfill-days N] [--refresh-blogs]
 Copies new data into the local database in five independent steps. A step that fails is reported and the others
 still run.
 
-1. **FreshRSS**: subscriptions, items, stars and the dislike label.
+1. **FreshRSS**: subscriptions, items, stars and the dislike label. Skipped when FreshRSS is not set up and the feed
+   collection has feeds.
     - The first sync fetches the last `window_hours`.
     - Later syncs fetch everything since the previous one (with an hour of margin), and the whole `window_hours` again
       so that read and star states stay current.
@@ -84,8 +85,9 @@ still run.
 5. **Feedback**: the optional ignored-pick negatives (`feedback.implicit_negatives`).
 
 Items stay in gazeta's database after FreshRSS purges them. The command prints how many feeds, items, stars, dislikes,
-saved links, blogroll entries, posts and ignored picks it stored. It exits with 1 when a step failed, and with 2 when
-FreshRSS is not configured.
+saved links, blogroll entries, posts, collected feeds and entries, and ignored picks it stored. It exits with 1 when a
+step failed. It exits with 2, before syncing, when there is no source of articles (neither FreshRSS nor a feed
+collection with feeds), or when FreshRSS is only half configured.
 
 ## `gazeta recommend`
 
@@ -152,8 +154,8 @@ a channel that failed is tried again.
 | `-n`, `--count` | How many picks, when picking. |
 | `--force` | Pick again and deliver again to every channel. |
 
-It exits with 1 when a sync step or a channel failed, or when nothing could be picked. It exits with 2 when FreshRSS
-is not configured, unless you pass `--skip-sync`.
+It exits with 1 when a sync step or a channel failed, or when nothing could be picked. It exits with 2 when there is
+no source of articles, or FreshRSS is half configured, unless you pass `--skip-sync`.
 
 ## `gazeta feedback`
 
@@ -173,15 +175,19 @@ with the dislike label.
 
 ```
 gazeta feeds add URL [--title TITLE] [--category NAME]... [--no-check]
+gazeta feeds import FILE [--category NAME]... [--check]
 gazeta feeds remove URL_OR_TITLE
 gazeta feeds list
 ```
 
 Manages the [feed collection](configuration.md#the-feed-collection), `feeds.toml` next to the config file: feeds that
-gazeta downloads by itself at every sync, besides FreshRSS.
+gazeta downloads by itself at every sync, as the only source or next to FreshRSS.
 
 - `add` downloads the URL. If it is an RSS or Atom feed, it is added with its title. If it is a web page, gazeta adds
   the feed the page announces (`<link rel="alternate">`). The URL may omit `https://`.
+- `import` adds every feed of an OPML file, the export format of FreshRSS and most feed readers. The folders a feed
+  sits in, and its `category` attribute, become its categories; its `title` (or `text`) becomes its title. Feeds
+  already in the collection are skipped, so importing again is safe.
 - `remove` takes the feed URL, in any form that points to the same address, or its exact title, case-insensitive.
   Items already stored stay in the database.
 - `list` shows title, URL, categories and the day each feed was added.
@@ -192,8 +198,14 @@ gazeta downloads by itself at every sync, besides FreshRSS.
 | `-c`, `--category` | A category, as matched by `exclude_categories`. Repeat it for more. |
 | `--no-check` | Add the URL as it is, without downloading it. It must then be an absolute feed URL. |
 
+| Option of `import` | Meaning |
+|---|---|
+| `-c`, `--category` | A category added to every imported feed. Repeat it for more. |
+| `--check` | Download every feed first and leave out the ones that cannot be read; a missing title is taken from the feed. Slower, one request per feed. |
+
 `add` exits with 1 when the URL cannot be downloaded or has no feed; adding a feed that is already there is not an
-error. `remove` exits with 1 when no feed matches. A `feeds.toml` that is not valid exits with 2.
+error. `import` exits with 1 when the file cannot be read, is not OPML or has no feeds, and with `--check` when some
+feeds were left out. `remove` exits with 1 when no feed matches. A `feeds.toml` that is not valid exits with 2.
 
 ## `gazeta evaluate`
 

@@ -1,7 +1,8 @@
 """Feeds that gazeta downloads by itself, besides FreshRSS.
 
 The collection lives in ``feeds.toml``, next to ``config.toml``, and is managed with
-``gazeta feeds add/remove/list/import`` (editing the file by hand is fine too). At each sync
+``gazeta feeds add/remove/list/import`` (editing the file by hand is fine too). It can
+be the only source of articles, or sit next to FreshRSS. At each sync
 gazeta downloads every feed of the collection and stores its entries as candidate
 items, next to the ones coming from FreshRSS.
 
@@ -74,10 +75,17 @@ class CollectedFeed:
         """The title, or the domain when the feed has none."""
         return self.title or domain_of(self.url)
 
-    def as_feed(self, title: str = "") -> Feed:
-        """The feed as gazeta stores it; ``title`` (from the downloaded feed) fills a missing one."""
+    def as_feed(self, title: str = "", site_url: str = "") -> Feed:
+        """The feed as gazeta stores it; ``title`` and ``site_url`` come from the downloaded feed.
+
+        The site URL lets feed affinity credit saved articles of the same domain to this feed.
+        """
         return Feed(
-            id=self.id, title=self.title or title or domain_of(self.url), url=self.url, categories=self.categories
+            id=self.id,
+            title=self.title or title or domain_of(self.url),
+            url=self.url,
+            html_url=site_url,
+            categories=self.categories,
         )
 
 
@@ -227,10 +235,11 @@ def parse_opml(content: bytes) -> list[CollectedFeed]:
 # ---------------------------------------------------------------------------------- download
 @dataclass(slots=True)
 class FetchedFeed:
-    """A downloaded feed: its own title and its entries as items."""
+    """A downloaded feed: its own title, its website and its entries as items."""
 
     title: str
     items: list[Item]
+    site_url: str = ""
 
 
 def _struct_to_datetime(value: time.struct_time | None) -> datetime | None:
@@ -279,7 +288,8 @@ def parse_feed(content: bytes, feed: CollectedFeed, now: datetime) -> FetchedFee
                 content_text=html_to_text(body),
             )
         )
-    return FetchedFeed(title=title, items=items)
+    site_url = urljoin(feed.url, str(parsed.feed.get("link") or "")) if parsed.feed.get("link") else ""
+    return FetchedFeed(title=title, items=items, site_url=site_url)
 
 
 def fetch_feed(http: httpx.Client, feed: CollectedFeed, now: datetime) -> FetchedFeed:

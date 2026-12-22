@@ -9,11 +9,12 @@ on to save would it have put in front of you? Use it for three things:
 
 ## What it needs
 
-- **History from FreshRSS.** `gazeta sync --backfill-days 90` copies the last 90 days into gazeta's database, where
+- **History.** With FreshRSS, `gazeta sync --backfill-days 90` copies the last 90 days into gazeta's database, where
   they stay even after FreshRSS purges them. FreshRSS must still have them: it deletes old articles according to its
-  archiving settings.
+  archiving settings. A feed of the collection only carries its latest entries, so its history starts at the first
+  sync and grows one day at a time.
 - **Saved links in appletune.** They are the right answers. A saved link counts only if the same article also reached
-  FreshRSS; the report says how many did.
+  gazeta, from FreshRSS or the feed collection; the report says how many did.
 
 ## How the backtest works
 
@@ -21,7 +22,7 @@ For every day D of the window (by default, the 56 days up to yesterday):
 
 1. **Training cutoff.** The model learns only from what you had saved, starred, liked, disliked or written before
    Monday 00:00 of D's week. One model serves the whole week, and no day ever sees its own answers.
-2. **Pool.** The items that reached FreshRSS on D, local time, one per canonical URL, minus those already among your
+2. **Pool.** The items that reached gazeta's sources on D, local time, one per canonical URL, minus those already among your
    examples at the cutoff.
 3. **Right answers.** The items of the pool that you saved to appletune after the cutoff and within `--horizon` days
    (14) of D. Days without any are skipped, because they cannot tell one ranking from another.
@@ -71,10 +72,10 @@ them. Precision is low by construction when you save one or two articles a day.
 The first lines of the report give the ceiling. For example:
 
 ```
-Saved links in the window: 120, found in FreshRSS: 84 (70%). Only those can be recommended.
+Saved links in the window: 120, found in your feeds: 84 (70%). Only those can be recommended.
 ```
 
-No ranking can recommend a link that never reached FreshRSS, such as one found on social media or in a newsletter.
+No ranking can recommend a link that never reached your feeds, such as one found on social media or in a newsletter.
 
 ## Tuning the weights
 

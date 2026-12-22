@@ -5,8 +5,13 @@ environment. `gazeta init` writes a commented copy of [`config.example.toml`][sr
 for you to edit, and a private `secrets.toml` next to it. Every key is optional and has a default, so the files
 only need what you change.
 
-A third file, `feeds.toml`, holds the [feed collection](#the-feed-collection): feeds that gazeta downloads by itself,
-besides FreshRSS. The `gazeta feeds` commands fill it for you.
+A third file, `feeds.toml`, holds the [feed collection](#the-feed-collection): feeds that gazeta downloads by itself.
+The `gazeta feeds` commands fill it for you, also from an OPML file.
+
+**Where the articles come from.** FreshRSS, the feed collection, or both: at least one of them must be set up, or
+`sync`, `run` and `doctor` stop with exit code 2 and `No source of articles`. FreshRSS counts as wanted as soon as
+`freshrss.url` or `freshrss.username` is set, and then it must be fully configured. To run on the collection alone,
+leave both empty and add at least one feed.
 
 ## Where settings come from
 
@@ -85,15 +90,21 @@ Gazeta keeps secrets as secret values and never writes them to the logs.
 
 ## The feed collection
 
-FreshRSS stays the main source, but some feeds you may want ranked without subscribing to them there. List them in
-`feeds.toml`, next to `config.toml` (`~/.config/gazeta/feeds.toml` by default). At every sync gazeta downloads each
-feed and its entries become candidates like the FreshRSS items: same filters, same score, same channels.
+The feed collection is a list of feeds that gazeta downloads by itself, in `feeds.toml` next to `config.toml`
+(`~/.config/gazeta/feeds.toml` by default). It has two uses:
+
+- **the only source**, without FreshRSS: import the OPML export of your feed reader and leave `[freshrss]` empty;
+- **next to FreshRSS**, for feeds you want ranked but not in your reader.
+
+At every sync gazeta downloads each feed, and its entries become candidates like the FreshRSS items: same filters, same
+score, same channels.
 
 You do not need to edit the file. The [`gazeta feeds`](commands.md#gazeta-feeds) commands manage it:
 
 ```sh
 gazeta feeds add https://simonwillison.net/          # a site: gazeta finds the feed its page announces
 gazeta feeds add https://example.com/feed.xml -c Tech # a feed, with a category for exclude_categories
+gazeta feeds import subscriptions.opml               # every feed of an OPML file; folders become categories
 gazeta feeds list
 gazeta feeds remove https://example.com/feed.xml
 ```
@@ -114,6 +125,11 @@ A few things to know:
   whole backlog.
 - There is no read state outside FreshRSS: an entry stays a candidate for `window_hours`, unless it is picked.
 - The FreshRSS label channel cannot tag these entries, because they are not in FreshRSS. The other channels get them.
+  Without FreshRSS, disable that channel.
+- Without FreshRSS there are no stars and no dislike label: positive and negative examples come from appletune,
+  your blogs and `gazeta feedback like/dislike URL`. The negative examples of the classifier are sampled from the
+  stored items of the collection. `--backfill-days` has no effect, because a feed only carries its latest entries:
+  the history grows one sync at a time.
 - A feed that cannot be downloaded is skipped and counted in the sync report. The sync step fails only when none of
   them can be read.
 - `exclude_feeds` takes their URL or title, `exclude_categories` their `categories`.
@@ -145,6 +161,10 @@ A few things to know:
 
 FreshRSS only answers once the API is on: tick *Allow API access* in *Settings → Authentication*, then set an API
 password in *Profile → API management*.
+
+The whole section is optional when the [feed collection](#the-feed-collection) has feeds: leave `url` and `username`
+empty and gazeta does not contact FreshRSS. Set either of them and FreshRSS becomes required, so a missing password is
+reported instead of silently ignored.
 
 ### `[sources]`
 

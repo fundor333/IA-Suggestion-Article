@@ -82,11 +82,28 @@ def test_problems_are_reported_without_stopping(tmp_path: Path, services: respx.
 def test_disabled_checks_are_skipped(tmp_path: Path) -> None:
     with Gazeta(build_settings(tmp_path)) as gazeta:
         results = {r.name: r.status for r in Doctor(gazeta, check_model=False).run()}
-    assert results["freshrss"] is Status.FAIL  # not configured
+    assert results["freshrss"] is Status.FAIL  # neither FreshRSS nor a feed collection
     for name in ("appletune", "fundor333.com", "ghost blog", "telegram", "web"):
         assert results[name] is Status.SKIP, name
     assert results["database"] is Status.OK
     assert results["secrets file"] is Status.SKIP  # no file given
+
+
+def test_freshrss_is_optional_with_a_feed_collection(tmp_path: Path) -> None:
+    feeds = tmp_path / "feeds.toml"
+    feeds.write_text('[[feed]]\nurl = "https://small.test/feed.xml"\n', encoding="utf-8")
+    settings = build_settings(tmp_path, sources={"feeds": {"file": str(feeds)}})
+    with Gazeta(settings) as gazeta:
+        results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
+    assert results["freshrss"].status is Status.SKIP
+    assert results["feed collection"].detail == f"1 feeds in {feeds}"
+    labelled = build_settings(
+        tmp_path, sources={"feeds": {"file": str(feeds)}}, delivery={"freshrss_label": {"enabled": True}}
+    )
+    with Gazeta(labelled) as gazeta:
+        results = {r.name: r for r in Doctor(gazeta, check_model=False).run()}
+    assert results["freshrss"].status is Status.FAIL
+    assert "freshrss_label" in results["freshrss"].detail
 
 
 def test_secrets_file_permissions(tmp_path: Path) -> None:

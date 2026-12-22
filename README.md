@@ -1,7 +1,7 @@
 # Gazeta
 
-Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/) and picks, every morning, the
-handful of articles you are most likely to want to read. It learns what you like from what you already did:
+Gazeta reads everything that reaches your [FreshRSS](https://freshrss.org/), or a list of feeds of your own, or
+both, and picks, every morning, the handful of articles you are most likely to want to read. It learns what you like from what you already did:
 the links you saved for your weeknotes, the posts you wrote, the items you starred. Then it delivers the
 selection where you read: a FreshRSS label, a static web page with an Atom feed, or Telegram.
 
@@ -67,8 +67,10 @@ The documentation is published at **<https://fundor333.com/gazeta/>**. The same 
 ## Requirements
 
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- FreshRSS with API access enabled: *Settings → Authentication → Allow API access*, then set an *API password*
-  in *Profile*
+- A source of articles, at least one of:
+  - FreshRSS with API access enabled: *Settings → Authentication → Allow API access*, then set an *API password*
+    in *Profile*;
+  - your own list of feeds, the feed collection (`gazeta feeds add URL` or `gazeta feeds import subscriptions.opml`)
 - About 0.5 GB of disk for the model and the database; no GPU
 
 ## Install
@@ -83,9 +85,15 @@ To work on the code instead, use `make install`, then `uv run gazeta ...`.
 
 ## Configure
 
-`gazeta init` writes a commented config file and, next to it, a `secrets.toml` that only you can read. Set at
-least `freshrss.url` and `freshrss.username` in the config, then enable the channels you want under
-`[delivery.*]`. Every setting is described in [docs/configuration.md](docs/configuration.md).
+`gazeta init` writes a commented config file and, next to it, a `secrets.toml` that only you can read, and an empty
+`feeds.toml`. Then give gazeta a source of articles:
+
+- **FreshRSS**: set `freshrss.url` and `freshrss.username` in the config, and the API password in `secrets.toml`;
+- **your own feeds**: `gazeta feeds import subscriptions.opml` or `gazeta feeds add URL` fill `feeds.toml`, and
+  FreshRSS can stay unset;
+- **both**: the feeds of the collection compete with the FreshRSS items.
+
+Then enable the channels you want under `[delivery.*]`. Every setting is described in [docs/configuration.md](docs/configuration.md).
 
 Secrets never go in the config file. Put them in `secrets.toml`, which has the same layout:
 
@@ -109,8 +117,8 @@ config file is looked up in this order:
 ## First run
 
 ```sh
-gazeta doctor                     # FreshRSS login, appletune, blogs, model download, channels
-gazeta sync --backfill-days 90    # history: needed to learn and to evaluate
+gazeta doctor                     # FreshRSS login or feed collection, appletune, blogs, model, channels
+gazeta sync --backfill-days 90    # FreshRSS history: needed to learn and to evaluate
 gazeta evaluate --tune            # how good is the ranking on your past weeks?
 gazeta recommend --dry-run        # today's picks with their reasons, without storing them
 gazeta profile                    # favourite feeds, interest clusters, real precision
@@ -156,12 +164,20 @@ How to set up each channel (nginx for the web page, the Telegram bot) is in
 [docs/deployment.md](docs/deployment.md#channels). You can subscribe to `feed.xml` from FreshRSS itself:
 gazeta recognises its own feed and never ranks it.
 
-## Feeds outside FreshRSS
+## Your own feeds, with or without FreshRSS
 
-Feeds you want ranked without subscribing to them in FreshRSS go in `feeds.toml`, next to `config.toml`. You don't
-need to edit it: `gazeta feeds add URL` (a feed, or a site whose feed gazeta finds), `gazeta feeds remove URL` and
-`gazeta feeds list` manage it. At every sync gazeta downloads them, and their entries compete with the FreshRSS items.
-Details: [docs/configuration.md](docs/configuration.md#the-feed-collection).
+The feed collection, `feeds.toml` next to `config.toml`, lists feeds that gazeta downloads by itself at every sync.
+It can be the only source of articles, or add feeds you don't want in FreshRSS. You don't need to edit it:
+
+```sh
+gazeta feeds import subscriptions.opml   # the export of any feed reader, folders become categories
+gazeta feeds add https://example.com/    # a feed, or a site whose feed gazeta finds
+gazeta feeds list
+gazeta feeds remove https://example.com/feed.xml
+```
+
+Without FreshRSS there are no stars, no read state and no FreshRSS label channel: feedback comes from appletune and
+`gazeta feedback`. Details: [docs/configuration.md](docs/configuration.md#the-feed-collection).
 
 ## Feedback
 
@@ -185,7 +201,7 @@ weak negative examples.
 | `gazeta deliver [--date D] [--channel C] [--force]` | send the stored picks to the channels |
 | `gazeta run [--skip-sync] [--force] [--count N]` | the daily job |
 | `gazeta feedback like/dislike URL` | explicit feedback |
-| `gazeta feeds add/remove/list` | manage the feed collection, `feeds.toml` |
+| `gazeta feeds add/remove/list/import` | manage the feed collection, `feeds.toml`; import an OPML file |
 | `gazeta evaluate [--days N] [--until D] [--k N] [--horizon N] [--model M] [--tune]` | leak-free backtest on your history |
 | `gazeta profile [--clusters N] [--days N]` | what gazeta learned about you |
 
@@ -195,6 +211,7 @@ Every option, and what each command prints: [docs/commands.md](docs/commands.md)
 
 All data stays in one SQLite file: by default `~/.local/share/gazeta/gazeta.sqlite3`. Gazeta only talks to:
 - your FreshRSS and appletune;
+- the feeds of your collection;
 - your two blogs;
 - the pages of the articles it reads;
 - Hugging Face, once, to download the embedding model;

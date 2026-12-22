@@ -67,7 +67,7 @@ err_console = Console(stderr=True)
 
 app = typer.Typer(
     name="gazeta",
-    help="Pick the day's most interesting articles from your FreshRSS, ranked locally on your own interests.",
+    help="Pick the day's best articles from your FreshRSS or your own feeds, ranked locally on your interests.",
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_show_locals=False,
@@ -140,14 +140,14 @@ def _gazeta(ctx: typer.Context) -> Generator[Gazeta]:
         raise typer.Exit(EXIT_CONFIG) from None
 
 
-def _require_freshrss(settings: Settings) -> None:
-    if not settings.freshrss.configured:
-        err_console.print(
-            "[bold red]FreshRSS is not configured:[/] set freshrss.url and freshrss.username in the config "
-            "file, and freshrss.api_password in secrets.toml next to it (or GAZETA_FRESHRSS__API_PASSWORD).",
-            highlight=False,
-        )
-        raise typer.Exit(EXIT_CONFIG)
+def _require_source(gazeta: Gazeta) -> None:
+    """Stop with exit code 2 unless FreshRSS or the feed collection can provide articles."""
+    try:
+        problem = gazeta.source_problem()
+    except ConfigFileError as exc:
+        problem = str(exc)
+    if problem:
+        raise ConfigurationError(problem)
 
 
 def _version(value: bool) -> None:
@@ -228,12 +228,13 @@ def init(
         console.print(f"Wrote {feeds} (empty feed collection)", highlight=False)
     console.print(
         "\nNext steps:\n"
-        f"  1. edit {target} (FreshRSS URL and user, channels to enable)\n"
+        f"  1. edit {target} (FreshRSS URL and user, channels to enable), or skip FreshRSS and use\n"
+        "     gazeta feeds add URL / gazeta feeds import FILE.opml to build your own list of feeds\n"
         f"  2. put the FreshRSS API password (and the Telegram bot token) in {secrets}\n"
         "  3. gazeta doctor\n"
         "  4. gazeta sync --backfill-days 90\n"
         "  5. gazeta evaluate --tune, then gazeta recommend --dry-run\n"
-        "  6. optional: gazeta feeds add URL, for feeds you want ranked but not in FreshRSS",
+        "  6. optional: gazeta feeds add URL, for feeds you want ranked besides FreshRSS",
         highlight=False,
     )
 
@@ -279,9 +280,9 @@ def sync(
     ] = None,
     refresh_blogs: Annotated[bool, typer.Option("--refresh-blogs", help="Re-read the blogs now.")] = False,
 ) -> None:
-    """Fetch new items from FreshRSS and refresh saved links, blogs and feedback."""
-    _require_freshrss(_settings(ctx))
+    """Fetch new items from FreshRSS and the feed collection, and refresh saved links, blogs and feedback."""
     with _gazeta(ctx) as gazeta:
+        _require_source(gazeta)
         report = gazeta.sync(backfill_days=backfill_days, refresh_blogs=refresh_blogs)
     _print_sync(report)
     if report.errors:
@@ -320,7 +321,9 @@ def recommend(
     with _gazeta(ctx) as gazeta:
         result = gazeta.recommend(day=_day(day, settings), count=count, save=not dry_run)
     if not result.picks:
-        err_console.print("No picks: is there anything new in FreshRSS? Run `gazeta sync` first.")
+        err_console.print(
+            "No picks: is there anything new in FreshRSS or the feed collection? Run `gazeta sync` first."
+        )
         raise typer.Exit(EXIT_PARTIAL)
     console.print(f"{len(result.picks)} picks for {result.day} out of {result.pool_size} candidates", highlight=False)
     _print_picks(result.picks, settings, result.candidates if scores else None)
@@ -376,10 +379,9 @@ def run(
     count: Annotated[int | None, typer.Option("--count", "-n", min=1, help="How many articles.")] = None,
 ) -> None:
     """The daily job: sync, recommend, deliver."""
-    settings = _settings(ctx)
-    if not skip_sync:
-        _require_freshrss(settings)
     with _gazeta(ctx) as gazeta:
+        if not skip_sync:
+            _require_source(gazeta)
         report = gazeta.run(skip_sync=skip_sync, force=force, count=count)
     if report.sync is not None:
         _print_sync(report.sync)
@@ -443,7 +445,7 @@ def _print_evaluation(report: EvaluationReport) -> None:
     console.print(
         f"Backtest {report.first_day} → {report.last_day} with {report.model}: "
         f"{report.days_evaluated}/{report.days_total} days with at least one saved article.\n"
-        f"Saved links in the window: {report.saved_in_window}, found in FreshRSS: {report.saved_in_freshrss} "
+        f"Saved links in the window: {report.saved_in_window}, found in your feeds: {report.saved_in_freshrss} "
         f"({coverage:.0%}). Only those can be recommended.",
         highlight=False,
     )

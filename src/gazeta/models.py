@@ -13,7 +13,7 @@ from enum import IntEnum, StrEnum
 
 @dataclass(frozen=True, slots=True)
 class Feed:
-    """A FreshRSS subscription."""
+    """A FreshRSS subscription, or a feed of the collection."""
 
     id: str
     """Google Reader stream id, e.g. ``feed/42``."""
@@ -27,10 +27,13 @@ class Feed:
 
 @dataclass(slots=True)
 class Item:
-    """An article coming from FreshRSS: the unit we rank and deliver."""
+    """An article coming from FreshRSS or the feed collection: the unit we rank and deliver."""
 
     id: str
-    """Google Reader item id (long form), used to tag the item back in FreshRSS."""
+    """Google Reader item id (long form), used to tag the item back in FreshRSS.
+
+    Items of the feed collection use ``gazeta:item/…`` instead.
+    """
     feed_id: str
     url: str
     canonical_url: str

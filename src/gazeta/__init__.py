@@ -1,6 +1,6 @@
 """Gazeta: daily reading picks from your FreshRSS, ranked locally.
 
-The package fetches new items from a FreshRSS instance, learns what the owner
+The package fetches new items from a FreshRSS instance, a collection of feeds, or both, learns what the owner
 likes from the links they saved and the posts they wrote, and delivers a short
 daily selection to several channels (Markdown, static web page and Atom feed,
 a FreshRSS label and Telegram).

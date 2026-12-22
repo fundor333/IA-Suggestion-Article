@@ -1,7 +1,7 @@
 [project]
 name = "gazeta"
 version = "0.1.0"
-description = "Daily reading picks from your FreshRSS, ranked locally by what you already saved and wrote."
+description = "Daily reading picks from your FreshRSS or your own feeds, ranked locally by what you already saved and wrote."
 readme = "README.md"
 authors = [{ name = "Fundor333", email = "fundor333@fundor333.com" }]
 requires-python = ">=3.12"
