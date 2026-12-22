@@ -99,7 +99,12 @@ def deliver_all(
 
 
 def write_atomic(path: Path, content: str) -> None:
-    """Write a text file so readers (e.g. the web server) never see it half written."""
+    """Write a text file so readers (e.g. the web server) never see it half written.
+
+    A symlink is followed and its target rewritten, so a file kept elsewhere (e.g. feeds.toml in a dotfiles
+    repository) stays linked instead of being replaced by a copy.
+    """
+    path = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:

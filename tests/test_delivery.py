@@ -78,6 +78,18 @@ def test_write_atomic(tmp_path: Path) -> None:
     assert [p.name for p in target.parent.iterdir()] == ["file.txt"]  # no temporary files left
 
 
+def test_write_atomic_keeps_symlink(tmp_path: Path) -> None:
+    real = tmp_path / "dotfiles" / "feeds.toml"
+    real.parent.mkdir()
+    real.write_text("one")
+    link = tmp_path / "config" / "feeds.toml"
+    link.parent.mkdir()
+    link.symlink_to(real)
+    write_atomic(link, "two")
+    assert link.is_symlink()
+    assert real.read_text() == "two"
+
+
 # ---------------------------------------------------------------------------- markdown
 def test_markdown_digest(tmp_path: Path, make_item) -> None:
     picks = make_picks(make_item)

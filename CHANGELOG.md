@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### 🐛 Bug Fixes
 
 - Use an existing setup-uv tag in the docs workflow
+- Keep symlinked files linked when rewriting them
 
 ### 📝 Docs
 

@@ -99,7 +99,9 @@ The feed collection is a list of feeds that gazzetta downloads by itself, in `fe
 At every sync gazzetta downloads each feed, and its entries become candidates like the FreshRSS items: same filters, same
 score, same channels.
 
-You do not need to edit the file. The [`gazzetta feeds`](commands.md#gazzetta-feeds) commands manage it:
+You do not need to edit the file. The [`gazzetta feeds`](commands.md#gazzetta-feeds) commands manage it. When
+`feeds.toml` is a symlink, for example into a dotfiles repository, they rewrite the file it points to and keep the
+link:
 
 ```sh
 gazzetta feeds add https://simonwillison.net/          # a site: gazzetta finds the feed its page announces
